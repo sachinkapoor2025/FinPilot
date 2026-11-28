@@ -1,0 +1,218 @@
+{
+  "generatedAt": "2026-11-28T20:13:40.021Z",
+  "version": "0.3.0-research",
+  "totalProblems": 1008,
+  "domains": [
+    {
+      "key": "BANK_OPS",
+      "name": "Banking operations",
+      "count": 24
+    },
+    {
+      "key": "RETAIL",
+      "name": "Retail banking",
+      "count": 24
+    },
+    {
+      "key": "CIB",
+      "name": "Corporate and investment banking",
+      "count": 24
+    },
+    {
+      "key": "NBFC",
+      "name": "NBFC operations",
+      "count": 24
+    },
+    {
+      "key": "CREDIT",
+      "name": "Lending and credit risk",
+      "count": 24
+    },
+    {
+      "key": "ORIG",
+      "name": "Loan origination and underwriting",
+      "count": 24
+    },
+    {
+      "key": "SERV",
+      "name": "Loan servicing and collections",
+      "count": 24
+    },
+    {
+      "key": "FRAUD",
+      "name": "Fraud detection and prevention",
+      "count": 24
+    },
+    {
+      "key": "AML",
+      "name": "AML, KYC and customer due diligence",
+      "count": 24
+    },
+    {
+      "key": "SCREEN",
+      "name": "Sanctions, PEP and adverse media screening",
+      "count": 24
+    },
+    {
+      "key": "PAY",
+      "name": "Payment systems and payment fraud",
+      "count": 24
+    },
+    {
+      "key": "CARDS",
+      "name": "Cards and transaction processing",
+      "count": 24
+    },
+    {
+      "key": "DIGITAL",
+      "name": "Digital banking and fintech",
+      "count": 24
+    },
+    {
+      "key": "INS_OPS",
+      "name": "Insurance operations",
+      "count": 24
+    },
+    {
+      "key": "INS_UW",
+      "name": "Insurance underwriting",
+      "count": 24
+    },
+    {
+      "key": "INS_CLM",
+      "name": "Insurance claims and fraud",
+      "count": 24
+    },
+    {
+      "key": "WEALTH",
+      "name": "Wealth and asset management",
+      "count": 24
+    },
+    {
+      "key": "CAPMKT",
+      "name": "Capital markets and trading operations",
+      "count": 24
+    },
+    {
+      "key": "TREAS",
+      "name": "Treasury and liquidity management",
+      "count": 24
+    },
+    {
+      "key": "MKT_RISK",
+      "name": "Market and counterparty risk",
+      "count": 24
+    },
+    {
+      "key": "CR_RISK",
+      "name": "Credit risk",
+      "count": 24
+    },
+    {
+      "key": "OP_RISK",
+      "name": "Operational risk",
+      "count": 24
+    },
+    {
+      "key": "ERM",
+      "name": "Enterprise risk management",
+      "count": 24
+    },
+    {
+      "key": "REG",
+      "name": "Regulatory compliance",
+      "count": 24
+    },
+    {
+      "key": "AUDIT",
+      "name": "Internal and external audits",
+      "count": 24
+    },
+    {
+      "key": "DATA_GOV",
+      "name": "Data governance and data quality",
+      "count": 24
+    },
+    {
+      "key": "PRIVACY",
+      "name": "Data privacy and protection",
+      "count": 24
+    },
+    {
+      "key": "CYBER",
+      "name": "Cybersecurity",
+      "count": 24
+    },
+    {
+      "key": "IAM",
+      "name": "Identity and access management",
+      "count": 24
+    },
+    {
+      "key": "CLOUD",
+      "name": "Cloud and infrastructure",
+      "count": 24
+    },
+    {
+      "key": "ITSM",
+      "name": "IT service management",
+      "count": 24
+    },
+    {
+      "key": "APM",
+      "name": "Application portfolio management",
+      "count": 24
+    },
+    {
+      "key": "LEGACY",
+      "name": "Legacy-system modernization",
+      "count": 24
+    },
+    {
+      "key": "BCP",
+      "name": "Business continuity and disaster recovery",
+      "count": 24
+    },
+    {
+      "key": "TPRM",
+      "name": "Third-party and vendor risk",
+      "count": 24
+    },
+    {
+      "key": "AI_MRM",
+      "name": "AI and model risk management",
+      "count": 24
+    },
+    {
+      "key": "CX",
+      "name": "Customer experience and complaints",
+      "count": 24
+    },
+    {
+      "key": "REV",
+      "name": "Revenue leakage and financial reconciliation",
+      "count": 24
+    },
+    {
+      "key": "FIN_RPT",
+      "name": "Financial reporting and accounting controls",
+      "count": 24
+    },
+    {
+      "key": "ESG",
+      "name": "ESG and sustainability-related financial risks",
+      "count": 24
+    },
+    {
+      "key": "REGTECH",
+      "name": "Regulatory technology and supervisory reporting",
+      "count": 24
+    },
+    {
+      "key": "EMERGE",
+      "name": "Emerging financial technologies and future risks",
+      "count": 24
+    }
+  ],
+  "disclaimer": "Library entries are researched problem definitions for product design. They are not live customer findings. Scenarios distinguish facts, signals, hypotheses, recommendations, approvals, and verified outcomes."
+}

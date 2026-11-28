@@ -141,6 +141,27 @@ export const applicationDependencies = pgTable("application_dependencies", {
   ...timestamps,
 }, (t) => [index("application_dependencies_from_idx").on(t.fromApplicationId)]);
 
+/** Connector framework — credentials never stored in plaintext app tables in prod (use Secrets Manager refs) */
+export const integrations = pgTable("integrations", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  tenantId: uuid("tenant_id").notNull().references(() => tenants.id),
+  key: varchar("key", { length: 64 }).notNull(),
+  name: varchar("name", { length: 200 }).notNull(),
+  category: varchar("category", { length: 64 }).notNull(),
+  provider: varchar("provider", { length: 120 }).notNull(),
+  status: varchar("status", { length: 32 }).notNull().default("not_configured"),
+  config: jsonb("config").$type<Record<string, unknown>>().default({}),
+  secretRef: varchar("secret_ref", { length: 320 }),
+  lastSyncAt: timestamp("last_sync_at", { withTimezone: true }),
+  lastSyncStatus: varchar("last_sync_status", { length: 64 }),
+  lastError: text("last_error"),
+  ...timestamps,
+}, (t) => [
+  uniqueIndex("integrations_tenant_key_uidx").on(t.tenantId, t.key),
+  index("integrations_tenant_idx").on(t.tenantId),
+]);
+
 export type Tenant = typeof tenants.$inferSelect;
 export type User = typeof users.$inferSelect;
 export type Application = typeof applications.$inferSelect;
+export type Integration = typeof integrations.$inferSelect;

@@ -8,6 +8,9 @@ import { getSession, setSession } from "@/lib/api";
 const nav = [
   { href: "/app/", label: "Overview" },
   { href: "/app/applications/", label: "Applications" },
+  { href: "/app/problems/", label: "Problem library" },
+  { href: "/app/capabilities/", label: "Capability registry" },
+  { href: "/app/integrations/", label: "Integrations" },
   { href: "/app/risk/", label: "Risk & Compliance", soon: true },
   { href: "/app/security/", label: "Cybersecurity", soon: true },
   { href: "/app/cloud/", label: "Cloud & Infrastructure", soon: true },

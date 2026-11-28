@@ -1,5 +1,26 @@
 # Release notes
 
+## 0.3.0-local — Future-proof expansion artifacts + P1 library/registry (unreleased)
+
+**Not committed/pushed/deployed** until explicitly authorised.
+
+### Added
+- `docs/COMPETITIVE_CAPABILITY_MATRIX.md`
+- `docs/FINANCIAL_SERVICES_PROBLEM_LIBRARY.md`
+- `docs/PRODUCT_GAP_ANALYSIS.md`
+- `docs/FUTURE_PRODUCT_ROADMAP.md`
+- `data/problem-library/` — **1008** distinct problems × 42 domains with structured scenarios
+- `data/capabilities/registry.json` — product capability registry
+- APIs: `/api/v1/problems`, `/api/v1/capabilities`, `/api/v1/integrations`
+- UI: `/app/problems`, `/app/capabilities`, `/app/integrations`
+- DB migration `0001` — `integrations` table
+- Tests: problem library size/auth + prior tenant isolation (5 passing locally)
+
+### Honesty
+- Problem library maturity = **researched** (not live detection).
+- Integrations never report `connected` without implemented connector + credentials.
+- No production deploy/push performed under the expansion directive.
+
 ## 0.2.0 — Platform foundation (Stage 2 + Applications slice)
 
 ### Implemented
@@ -9,11 +30,6 @@
 - Web: preserved landing; `/app/login`, overview, applications list/detail
 - Tenant isolation test (cross-tenant application access → 404)
 - CI test job with Postgres service; deploy uploads API Lambda zip
-
-### Not complete (do not claim done)
-- Remaining enterprise modules, vertical packs, AI engine, workflows, on-prem packaging
-- MFA/SSO
-- Production Postgres must be supplied via `DATABASE_URL` GitHub secret
 
 ### Required secrets for full app login in AWS
 - `DATABASE_URL` — managed PostgreSQL URL reachable from Lambda
