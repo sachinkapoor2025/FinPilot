@@ -78,7 +78,7 @@ jobs:
       - name: Build API artifact
         run: |
           npm run build:api
-          (cd api/dist && zip -r ../lambda.zip lambda.js lambda.js.map)
+          (cd api/dist && zip -r ../lambda.zip lambda.js migrate-lambda.js drizzle lambda.js.map migrate-lambda.js.map)
 
       - name: Build web
         working-directory: web
@@ -93,6 +93,9 @@ jobs:
           JWT_SECRET_VALUE="${{ secrets.JWT_SECRET }}"
           if [ -z "$JWT_SECRET_VALUE" ]; then JWT_SECRET_VALUE="change-me-set-JWT_SECRET-github-secret"; fi
           DATABASE_URL_VALUE="${{ secrets.DATABASE_URL }}"
+          # Default: Aurora Serverless v2 scale-to-zero (usage-based compute, no NAT).
+          # Set repo variable PROVISION_SERVERLESS_DB=false to use Neon/external DATABASE_URL instead.
+          PROVISION_DB="${{ vars.PROVISION_SERVERLESS_DB || 'true' }}"
 
           aws cloudformation deploy \
             --template-file infra/cloudformation.yml \
@@ -104,6 +107,7 @@ jobs:
               EnvironmentName="$ENVIRONMENT_NAME" \
               JwtSecret="$JWT_SECRET_VALUE" \
               DatabaseUrl="$DATABASE_URL_VALUE" \
+              ProvisionServerlessDatabase="$PROVISION_DB" \
               CorsOrigin="*"
 
           BUCKET=$(aws cloudformation describe-stacks --stack-name "$STACK_NAME" --query "Stacks[0].Outputs[?OutputKey=='SiteBucketName'].OutputValue" --output text)
@@ -113,6 +117,8 @@ jobs:
           HEALTH_URL=$(aws cloudformation describe-stacks --stack-name "$STACK_NAME" --query "Stacks[0].Outputs[?OutputKey=='HealthApiUrl'].OutputValue" --output text)
           API_BASE=$(aws cloudformation describe-stacks --stack-name "$STACK_NAME" --query "Stacks[0].Outputs[?OutputKey=='ApiBaseUrl'].OutputValue" --output text)
           API_FN=$(aws cloudformation describe-stacks --stack-name "$STACK_NAME" --query "Stacks[0].Outputs[?OutputKey=='ApiFunctionName'].OutputValue" --output text)
+          MIGRATE_FN=$(aws cloudformation describe-stacks --stack-name "$STACK_NAME" --query "Stacks[0].Outputs[?OutputKey=='MigrateFunctionName'].OutputValue" --output text)
+          DB_MODE=$(aws cloudformation describe-stacks --stack-name "$STACK_NAME" --query "Stacks[0].Outputs[?OutputKey=='DatabaseMode'].OutputValue" --output text)
 
           echo "bucket=$BUCKET" >> "$GITHUB_OUTPUT"
           echo "artifact_bucket=$ARTIFACT_BUCKET" >> "$GITHUB_OUTPUT"
@@ -121,8 +127,10 @@ jobs:
           echo "health_url=$HEALTH_URL" >> "$GITHUB_OUTPUT"
           echo "api_base=$API_BASE" >> "$GITHUB_OUTPUT"
           echo "api_fn=$API_FN" >> "$GITHUB_OUTPUT"
+          echo "migrate_fn=$MIGRATE_FN" >> "$GITHUB_OUTPUT"
+          echo "db_mode=$DB_MODE" >> "$GITHUB_OUTPUT"
 
-      - name: Upload & publish API Lambda
+      - name: Upload & publish API + migrate Lambdas
         run: |
           aws s3 cp api/lambda.zip "s3://${{ steps.stack.outputs.artifact_bucket }}/api/lambda.zip"
           aws lambda update-function-code \
@@ -131,15 +139,33 @@ jobs:
             --s3-key api/lambda.zip
           aws lambda wait function-updated-v2 --function-name "${{ steps.stack.outputs.api_fn }}" || true
 
-      - name: Run DB migrations (if DATABASE_URL configured)
+          if [ -n "${{ steps.stack.outputs.migrate_fn }}" ] && [ "${{ steps.stack.outputs.migrate_fn }}" != "None" ]; then
+            aws lambda update-function-code \
+              --function-name "${{ steps.stack.outputs.migrate_fn }}" \
+              --s3-bucket "${{ steps.stack.outputs.artifact_bucket }}" \
+              --s3-key api/lambda.zip
+            aws lambda wait function-updated-v2 --function-name "${{ steps.stack.outputs.migrate_fn }}" || true
+          fi
+
+      - name: Run DB migrations
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
         run: |
-          if [ -n "$DATABASE_URL" ]; then
-            npm run db:generate
+          set -euo pipefail
+          if [ -n "${{ steps.stack.outputs.migrate_fn }}" ] && [ "${{ steps.stack.outputs.migrate_fn }}" != "None" ]; then
+            echo "Running migrations via VPC migrate Lambda (Aurora Serverless)..."
+            aws lambda invoke \
+              --function-name "${{ steps.stack.outputs.migrate_fn }}" \
+              --cli-binary-format raw-in-base64-out \
+              --payload '{}' \
+              /tmp/migrate-out.json
+            cat /tmp/migrate-out.json
+            python3 -c "import json; d=json.load(open('/tmp/migrate-out.json')); assert d.get('ok') is True, d"
+          elif [ -n "${DATABASE_URL:-}" ]; then
+            echo "Running migrations against external DATABASE_URL..."
             npm run db:migrate
           else
-            echo "DATABASE_URL secret not set — skipping migrations. Auth/data APIs will not work until configured."
+            echo "No managed DB and no DATABASE_URL — skipping migrations."
           fi
 
       - name: Sync site to S3
@@ -160,3 +186,4 @@ jobs:
           echo "- **Health API:** ${{ steps.stack.outputs.health_url }}" >> "$GITHUB_STEP_SUMMARY"
           echo "- **API base:** ${{ steps.stack.outputs.api_base }}" >> "$GITHUB_STEP_SUMMARY"
           echo "- **Bucket:** ${{ steps.stack.outputs.bucket }}" >> "$GITHUB_STEP_SUMMARY"
+          echo "- **Database mode:** ${{ steps.stack.outputs.db_mode }}" >> "$GITHUB_STEP_SUMMARY"

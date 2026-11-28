@@ -35,7 +35,12 @@ Read: [`docs/IMPLEMENTATION_AUDIT.md`](docs/IMPLEMENTATION_AUDIT.md), [`docs/IMP
 | `AWS_ACCESS_KEY_ID` | Yes |
 | `AWS_SECRET_ACCESS_KEY` | Yes |
 | `JWT_SECRET` | Yes (strong random) |
-| `DATABASE_URL` | Yes for auth/data (Postgres connection string) |
+| `DATABASE_URL` | Only if using external DB (Neon). Not needed when Aurora Serverless is provisioned by the stack. |
+| `JWT_SECRET` | Yes |
+
+Optional variable: `PROVISION_SERVERLESS_DB` (`true` default = Aurora Serverless v2 scale-to-zero, no NAT; `false` = use Neon `DATABASE_URL`).
+
+See [`docs/DATABASE_COSTING.md`](docs/DATABASE_COSTING.md).
 
 Region default: `ap-south-1`.
 

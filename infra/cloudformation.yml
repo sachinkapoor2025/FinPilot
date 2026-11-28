@@ -1,5 +1,8 @@
 AWSTemplateFormatVersion: "2010-09-09"
-Description: FinPilot SaaS — static web (S3/CloudFront) + API Gateway + Lambda API (Postgres via DATABASE_URL)
+Description: >
+  FinPilot SaaS — S3/CloudFront + API Gateway/Lambda.
+  Optional Aurora PostgreSQL Serverless v2 (MinCapacity=0, MaxCapacity=1, no NAT)
+  for usage-based compute. Prefer Neon Free via DatabaseUrl for true $0 idle.
 
 Parameters:
   ProjectName:
@@ -17,13 +20,21 @@ Parameters:
     Type: String
     NoEcho: true
     Default: ""
-    Description: PostgreSQL connection string (required for auth/data APIs)
+    Description: External Postgres URL (e.g. Neon). Used when ProvisionServerlessDatabase=false.
+  ProvisionServerlessDatabase:
+    Type: String
+    Default: "true"
+    AllowedValues: ["true", "false"]
+    Description: >
+      true = Aurora Serverless v2 scale-to-zero (no NAT). Idle compute ~$0; storage still billed.
+      false = use DatabaseUrl (Neon recommended for $0).
   CorsOrigin:
     Type: String
     Default: "*"
-  ApiArtifactKey:
-    Type: String
-    Default: api/lambda.zip
+
+Conditions:
+  ProvisionDb: !Equals [!Ref ProvisionServerlessDatabase, "true"]
+  UseExternalDb: !Equals [!Ref ProvisionServerlessDatabase, "false"]
 
 Resources:
   SiteBucket:
@@ -96,6 +107,119 @@ Resources:
               StringEquals:
                 AWS:SourceArn: !Sub "arn:aws:cloudfront::${AWS::AccountId}:distribution/${Distribution}"
 
+  # --- Optional usage-based Aurora (no NAT Gateway) ---
+  DbVpc:
+    Type: AWS::EC2::VPC
+    Condition: ProvisionDb
+    Properties:
+      CidrBlock: 10.42.0.0/16
+      EnableDnsSupport: true
+      EnableDnsHostnames: true
+      Tags:
+        - Key: Name
+          Value: !Sub "${ProjectName}-${EnvironmentName}-db-vpc"
+
+  DbSubnet1:
+    Type: AWS::EC2::Subnet
+    Condition: ProvisionDb
+    Properties:
+      VpcId: !Ref DbVpc
+      AvailabilityZone: !Select [0, !GetAZs ""]
+      CidrBlock: 10.42.1.0/24
+      Tags:
+        - Key: Name
+          Value: !Sub "${ProjectName}-db-a"
+
+  DbSubnet2:
+    Type: AWS::EC2::Subnet
+    Condition: ProvisionDb
+    Properties:
+      VpcId: !Ref DbVpc
+      AvailabilityZone: !Select [1, !GetAZs ""]
+      CidrBlock: 10.42.2.0/24
+      Tags:
+        - Key: Name
+          Value: !Sub "${ProjectName}-db-b"
+
+  DbSubnetGroup:
+    Type: AWS::RDS::DBSubnetGroup
+    Condition: ProvisionDb
+    Properties:
+      DBSubnetGroupDescription: FinPilot Aurora subnets
+      SubnetIds:
+        - !Ref DbSubnet1
+        - !Ref DbSubnet2
+
+  LambdaSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Condition: ProvisionDb
+    Properties:
+      GroupDescription: FinPilot API Lambda
+      VpcId: !Ref DbVpc
+      SecurityGroupEgress:
+        - IpProtocol: -1
+          CidrIp: 0.0.0.0/0
+
+  DbSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Condition: ProvisionDb
+    Properties:
+      GroupDescription: FinPilot Aurora
+      VpcId: !Ref DbVpc
+      SecurityGroupIngress:
+        - IpProtocol: tcp
+          FromPort: 5432
+          ToPort: 5432
+          SourceSecurityGroupId: !Ref LambdaSecurityGroup
+
+  DbMasterSecret:
+    Type: AWS::SecretsManager::Secret
+    Condition: ProvisionDb
+    Properties:
+      Name: !Sub "${ProjectName}-${EnvironmentName}-db"
+      Description: FinPilot Aurora master password
+      GenerateSecretString:
+        SecretStringTemplate: '{"username":"finpilot"}'
+        GenerateStringKey: password
+        PasswordLength: 32
+        ExcludeCharacters: '"@/\'
+        RequireEachIncludedType: true
+
+  DbCluster:
+    Type: AWS::RDS::DBCluster
+    Condition: ProvisionDb
+    DeletionPolicy: Snapshot
+    UpdateReplacePolicy: Snapshot
+    Properties:
+      Engine: aurora-postgresql
+      EngineVersion: "15.8"
+      DatabaseName: finpilot
+      MasterUsername: finpilot
+      MasterUserPassword: !Sub "{{resolve:secretsmanager:${DbMasterSecret}:SecretString:password}}"
+      DBSubnetGroupName: !Ref DbSubnetGroup
+      VpcSecurityGroupIds:
+        - !Ref DbSecurityGroup
+      ServerlessV2ScalingConfiguration:
+        MinCapacity: 0
+        MaxCapacity: 1
+      StorageEncrypted: true
+      BackupRetentionPeriod: 1
+      EnableHttpEndpoint: false
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: CostMode
+          Value: serverless-scale-to-zero
+
+  DbInstance:
+    Type: AWS::RDS::DBInstance
+    Condition: ProvisionDb
+    Properties:
+      DBClusterIdentifier: !Ref DbCluster
+      DBInstanceClass: db.serverless
+      Engine: aurora-postgresql
+      PubliclyAccessible: false
+
   ApiFnRole:
     Type: AWS::IAM::Role
     Properties:
@@ -106,8 +230,11 @@ Resources:
             Principal:
               Service: lambda.amazonaws.com
             Action: sts:AssumeRole
-      ManagedPolicyArns:
-        - arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
+      ManagedPolicyArns: !If
+        - ProvisionDb
+        - - arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
+          - arn:aws:iam::aws:policy/service-role/AWSLambdaVPCAccessExecutionRole
+        - - arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
       Policies:
         - PolicyName: FinPilotDocsAccess
           PolicyDocument:
@@ -122,9 +249,18 @@ Resources:
                 Resource:
                   - !GetAtt DocsBucket.Arn
                   - !Sub "${DocsBucket.Arn}/*"
+        - !If
+          - ProvisionDb
+          - PolicyName: FinPilotDbSecretRead
+            PolicyDocument:
+              Version: "2012-10-17"
+              Statement:
+                - Effect: Allow
+                  Action:
+                    - secretsmanager:GetSecretValue
+                  Resource: !Ref DbMasterSecret
+          - !Ref AWS::NoValue
 
-  # Bootstrap health function kept for zero-downtime first deploy of routes;
-  # primary traffic uses ApiFunction once artifact is uploaded.
   HealthFunction:
     Type: AWS::Lambda::Function
     Properties:
@@ -136,7 +272,7 @@ Resources:
       MemorySize: 128
       Environment:
         Variables:
-          APP_VERSION: "0.2.0"
+          APP_VERSION: "0.3.0"
       Code:
         ZipFile: |
           exports.handler = async () => ({
@@ -148,7 +284,7 @@ Resources:
             body: JSON.stringify({
               ok: true,
               service: "finpilot-api",
-              version: process.env.APP_VERSION || "0.2.0",
+              version: process.env.APP_VERSION || "0.3.0",
               ts: new Date().toISOString(),
             }),
           });
@@ -162,13 +298,48 @@ Resources:
       Role: !GetAtt ApiFnRole.Arn
       Timeout: 29
       MemorySize: 512
+      VpcConfig: !If
+        - ProvisionDb
+        - SecurityGroupIds:
+            - !Ref LambdaSecurityGroup
+          SubnetIds:
+            - !Ref DbSubnet1
+            - !Ref DbSubnet2
+        - !Ref AWS::NoValue
       Environment:
         Variables:
-          APP_VERSION: "0.2.0"
+          APP_VERSION: "0.3.0"
           JWT_SECRET: !Ref JwtSecret
-          DATABASE_URL: !Ref DatabaseUrl
           CORS_ORIGIN: !Ref CorsOrigin
           DOCS_BUCKET: !Ref DocsBucket
+          DATABASE_URL: !If
+            - UseExternalDb
+            - !Ref DatabaseUrl
+            - !Ref AWS::NoValue
+          DATABASE_HOST: !If
+            - ProvisionDb
+            - !GetAtt DbCluster.Endpoint.Address
+            - !Ref AWS::NoValue
+          DATABASE_PORT: !If
+            - ProvisionDb
+            - "5432"
+            - !Ref AWS::NoValue
+          DATABASE_USER: !If
+            - ProvisionDb
+            - finpilot
+            - !Ref AWS::NoValue
+          DATABASE_NAME: !If
+            - ProvisionDb
+            - finpilot
+            - !Ref AWS::NoValue
+          DATABASE_SSLMODE: !If
+            - ProvisionDb
+            - require
+            - !Ref AWS::NoValue
+          DATABASE_PASSWORD: !If
+            - ProvisionDb
+            - !Sub "{{resolve:secretsmanager:${DbMasterSecret}:SecretString:password}}"
+            - !Ref AWS::NoValue
       Code:
         ZipFile: |
           exports.handler = async () => ({
@@ -177,10 +348,41 @@ Resources:
             body: JSON.stringify({
               ok: true,
               service: "finpilot-api",
-              version: process.env.APP_VERSION || "0.2.0",
+              version: process.env.APP_VERSION || "0.3.0",
               ts: new Date().toISOString(),
               note: "Awaiting CI artifact upload",
             }),
+          });
+
+  MigrateFunction:
+    Type: AWS::Lambda::Function
+    Condition: ProvisionDb
+    Properties:
+      FunctionName: !Sub "${ProjectName}-${EnvironmentName}-migrate"
+      Runtime: nodejs20.x
+      Handler: migrate-lambda.handler
+      Role: !GetAtt ApiFnRole.Arn
+      Timeout: 120
+      MemorySize: 512
+      VpcConfig:
+        SecurityGroupIds:
+          - !Ref LambdaSecurityGroup
+        SubnetIds:
+          - !Ref DbSubnet1
+          - !Ref DbSubnet2
+      Environment:
+        Variables:
+          DATABASE_HOST: !GetAtt DbCluster.Endpoint.Address
+          DATABASE_PORT: "5432"
+          DATABASE_USER: finpilot
+          DATABASE_NAME: finpilot
+          DATABASE_SSLMODE: require
+          DATABASE_PASSWORD: !Sub "{{resolve:secretsmanager:${DbMasterSecret}:SecretString:password}}"
+      Code:
+        ZipFile: |
+          exports.handler = async () => ({
+            ok: false,
+            error: "Awaiting CI artifact upload for migrate-lambda",
           });
 
   HttpApi:
@@ -307,5 +509,16 @@ Outputs:
     Value: !Sub "https://${HttpApi}.execute-api.${AWS::Region}.amazonaws.com"
   ApiFunctionName:
     Value: !Ref ApiFunction
+  MigrateFunctionName:
+    Condition: ProvisionDb
+    Value: !Ref MigrateFunction
+  DbClusterEndpoint:
+    Condition: ProvisionDb
+    Value: !GetAtt DbCluster.Endpoint.Address
+  DbSecretArn:
+    Condition: ProvisionDb
+    Value: !Ref DbMasterSecret
+  DatabaseMode:
+    Value: !If [ProvisionDb, "aurora-serverless-v2-scale-to-zero", "external-DATABASE_URL"]
   StackName:
     Value: !Ref AWS::StackName
