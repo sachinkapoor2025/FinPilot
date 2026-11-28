@@ -1,0 +1,22 @@
+{
+  "name": "finpilot",
+  "private": true,
+  "workspaces": [
+    "packages/db",
+    "api",
+    "web"
+  ],
+  "scripts": {
+    "dev:api": "npm run dev -w @finpilot/api",
+    "dev:web": "npm run dev -w web",
+    "build:api": "npm run build -w @finpilot/api",
+    "build:web": "npm run build -w web",
+    "db:generate": "npm run generate -w @finpilot/db",
+    "db:migrate": "npm run migrate -w @finpilot/db",
+    "test": "npm run test -w @finpilot/api",
+    "test:all": "npm run test -w @finpilot/api"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

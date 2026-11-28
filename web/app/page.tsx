@@ -39,6 +39,7 @@ export default function Home() {
           <a href="#platform">Platform</a>
           <a href="#deploy">Deploy</a>
           <Link href="/blueprint/prd/">Blueprint</Link>
+          <Link href="/app/login/">Launch app</Link>
         </nav>
       </header>
 
@@ -56,19 +57,19 @@ export default function Home() {
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
             <Link
-              href="/blueprint/prd/"
+              href="/app/login/"
               className="rounded-md px-5 py-3 text-sm font-semibold text-[#041018]"
               style={{ background: "var(--accent)" }}
             >
-              Read the blueprint
+              Open platform
             </Link>
-            <a
-              href="#deploy"
+            <Link
+              href="/blueprint/prd/"
               className="rounded-md border px-5 py-3 text-sm font-semibold"
               style={{ borderColor: "var(--line)" }}
             >
-              Cloud + on-prem
-            </a>
+              Read the blueprint
+            </Link>
           </div>
         </div>
         <aside

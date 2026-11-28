@@ -2,6 +2,7 @@ node_modules/
 .next/
 out/
 dist/
+dist-pack/
 .DS_Store
 *.log
 .env
@@ -11,5 +12,7 @@ dist/
 coverage/
 .turbo/
 *.zip
+api/lambda.zip
 web/out/
 web/.next/
+packages/db/drizzle/meta

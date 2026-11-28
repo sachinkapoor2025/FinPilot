@@ -1,62 +1,59 @@
 # FinPilot AI
 
-Governed multi-agent platform for financial services — **cloud SaaS and on-premises**.
+Governed intelligence and operations platform for financial services.
 
-This repo contains the product blueprint plus a serverless AWS preview site.
+**Live preview:** https://d39td0s11wesmw.cloudfront.net/  
+**Health:** https://kwt9qxz2b7.execute-api.ap-south-1.amazonaws.com/health  
+**App (after deploy):** https://d39td0s11wesmw.cloudfront.net/app/login/
 
-## Repo layout
+## Honest status
 
-| Path | Purpose |
+| Area | Status |
 |---|---|
-| `docs/`, `architecture/`, `agents/`, `gtm/` | Product blueprint |
-| `web/` | Next.js static marketing + blueprint site |
-| `infra/cloudformation.yml` | S3 + CloudFront + API Gateway + Lambda |
-| `.github/workflows/deploy.yml` | CI/CD deploy to AWS |
-| `lambda/health/` | Health Lambda source (also inlined in CFN) |
+| Landing + blueprint | Live |
+| Auth, tenants, JWT, audit | Implemented (needs `DATABASE_URL`) |
+| Application inventory CRUD | Implemented |
+| Executive overview KPIs | Partial (apps live; other modules honest empty) |
+| Remaining enterprise modules / packs / AI engine | Not started — see roadmap |
 
-## GitHub Actions secrets (required)
+Read: [`docs/IMPLEMENTATION_AUDIT.md`](docs/IMPLEMENTATION_AUDIT.md), [`docs/IMPLEMENTATION_ROADMAP.md`](docs/IMPLEMENTATION_ROADMAP.md), [`docs/FEATURE_COMPLETION_MATRIX.md`](docs/FEATURE_COMPLETION_MATRIX.md).
 
-Add these under **Settings → Secrets and variables → Actions**:
+## Monorepo
 
-| Name | Value |
+| Path | Role |
 |---|---|
-| `AWS_ACCESS_KEY_ID` | IAM user access key |
-| `AWS_SECRET_ACCESS_KEY` | IAM user secret |
+| `web/` | Next.js static UI |
+| `api/` | Hono API (Lambda) |
+| `packages/db/` | Drizzle schema + migrations |
+| `infra/cloudformation.yml` | AWS SaaS stack |
+| `.github/workflows/deploy.yml` | Test + deploy |
 
-Optional repository variable:
+## GitHub secrets
 
-| Name | Default |
+| Secret | Required |
 |---|---|
-| `AWS_REGION` | `ap-south-1` (Mumbai) |
+| `AWS_ACCESS_KEY_ID` | Yes |
+| `AWS_SECRET_ACCESS_KEY` | Yes |
+| `JWT_SECRET` | Yes (strong random) |
+| `DATABASE_URL` | Yes for auth/data (Postgres connection string) |
 
-### IAM permissions for the deploy user
+Region default: `ap-south-1`.
 
-Enough rights to create/update the FinPilot stack: CloudFormation, S3, CloudFront, Lambda, API Gateway, and IAM role create/pass for the health function — or use `AdministratorAccess` for the first deploy.
-
-## Deploy
-
-1. Add the AWS secrets above  
-2. Push to `main` (or **Actions → Deploy FinPilot to AWS → Run workflow**)
-
-The workflow will:
-
-1. Build `web/` (`output: "export"` → `web/out`)
-2. Deploy/update CloudFormation stack `finpilot-prod`
-3. Sync static files to S3
-4. Invalidate CloudFront
-
-Website + Health API URLs appear in the workflow summary.
-
-## Local
+## Local development
 
 ```bash
-cd web
+docker compose up -d
+cp .env.example .env
 npm ci
-npm run dev
+npm run db:generate
+npm run db:migrate
+npm run dev:api    # :8787
+npm run dev:web    # Next dev — set NEXT_PUBLIC_API_BASE_URL=http://127.0.0.1:8787
+npm test
 ```
 
 ## Locked product decisions
 
 1. Customers: all financial services companies  
 2. Product: complete FinPilot AI platform  
-3. Deployment: SaaS **and** on-premises / air-gap  
+3. Deployment: SaaS, private cloud, on-premises, air-gap  
