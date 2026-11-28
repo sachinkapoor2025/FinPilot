@@ -15,4 +15,3 @@ coverage/
 api/lambda.zip
 web/out/
 web/.next/
-packages/db/drizzle/meta
