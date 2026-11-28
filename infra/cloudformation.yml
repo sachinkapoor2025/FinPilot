@@ -192,7 +192,8 @@ Resources:
     UpdateReplacePolicy: Snapshot
     Properties:
       Engine: aurora-postgresql
-      EngineVersion: "15.8"
+      # ap-south-1 does not offer 15.8; use a serverless-capable version from RDS orderable options
+      EngineVersion: "15.10"
       DatabaseName: finpilot
       MasterUsername: finpilot
       MasterUserPassword: !Sub "{{resolve:secretsmanager:${DbMasterSecret}:SecretString:password}}"
