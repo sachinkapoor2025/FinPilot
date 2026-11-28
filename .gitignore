@@ -1,0 +1,15 @@
+node_modules/
+.next/
+out/
+dist/
+.DS_Store
+*.log
+.env
+.env.*
+!.env.example
+.aws-sam/
+coverage/
+.turbo/
+*.zip
+web/out/
+web/.next/
