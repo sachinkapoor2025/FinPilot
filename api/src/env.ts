@@ -31,7 +31,7 @@ export const env = {
     return requireEnv("JWT_SECRET", "dev-only-change-me-finpilot-jwt");
   },
   get appVersion() {
-    return process.env.APP_VERSION || "0.4.0";
+    return process.env.APP_VERSION || "0.5.0";
   },
   get corsOrigin() {
     return process.env.CORS_ORIGIN || "*";

@@ -7,21 +7,22 @@ import { getSession, setSession } from "@/lib/api";
 
 const nav = [
   { href: "/app/", label: "Overview" },
+  { href: "/app/scans/", label: "Scans" },
   { href: "/app/applications/", label: "Applications" },
   { href: "/app/aml/", label: "AML/KYC" },
   { href: "/app/approvals/", label: "Approvals" },
+  { href: "/app/risk/", label: "Risk & Compliance" },
+  { href: "/app/security/", label: "Cybersecurity" },
+  { href: "/app/cloud/", label: "Cloud & Infrastructure" },
+  { href: "/app/data/", label: "Data Governance" },
+  { href: "/app/ops/", label: "IT Operations" },
+  { href: "/app/ai-governance/", label: "AI Governance" },
+  { href: "/app/credit/", label: "Credit Intelligence" },
+  { href: "/app/claims/", label: "Insurance Claims" },
   { href: "/app/problems/", label: "Problem library" },
   { href: "/app/capabilities/", label: "Capability registry" },
   { href: "/app/integrations/", label: "Integrations" },
-  { href: "/app/risk/", label: "Risk & Compliance", soon: true },
-  { href: "/app/security/", label: "Cybersecurity", soon: true },
-  { href: "/app/cloud/", label: "Cloud & Infrastructure", soon: true },
-  { href: "/app/data/", label: "Data Governance", soon: true },
-  { href: "/app/ops/", label: "IT Operations", soon: true },
-  { href: "/app/ai-governance/", label: "AI Governance", soon: true },
-  { href: "/app/credit/", label: "Credit Intelligence", soon: true },
-  { href: "/app/claims/", label: "Insurance Claims", soon: true },
-  { href: "/app/admin/", label: "Administration", soon: true },
+  { href: "/app/admin/", label: "Administration" },
 ];
 
 export function AppShell({ children }: { children: ReactNode }) {
@@ -68,16 +69,13 @@ export function AppShell({ children }: { children: ReactNode }) {
             return (
               <Link
                 key={item.href}
-                href={item.soon ? "/app/" : item.href}
+                href={item.href}
                 className="block rounded-md px-3 py-2"
                 style={{
                   background: active ? "rgba(61,214,198,0.12)" : "transparent",
-                  color: item.soon ? "var(--muted)" : "inherit",
                 }}
-                title={item.soon ? "Not implemented yet — see roadmap" : undefined}
               >
                 {item.label}
-                {item.soon ? " · soon" : ""}
               </Link>
             );
           })}

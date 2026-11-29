@@ -254,6 +254,61 @@ export const approvalRequests = pgTable("approval_requests", {
   index("approval_requests_case_idx").on(t.caseId),
 ]);
 
+/** URL / app attack-surface scans — serverless Lambda HTTP probes only */
+export const scanTargets = pgTable("scan_targets", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  tenantId: uuid("tenant_id").notNull().references(() => tenants.id),
+  url: varchar("url", { length: 2000 }).notNull(),
+  label: varchar("label", { length: 200 }),
+  applicationId: uuid("application_id").references(() => applications.id),
+  createdByUserId: uuid("created_by_user_id").references(() => users.id),
+  ...timestamps,
+}, (t) => [
+  index("scan_targets_tenant_idx").on(t.tenantId),
+]);
+
+export const scanRuns = pgTable("scan_runs", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  tenantId: uuid("tenant_id").notNull().references(() => tenants.id),
+  targetId: uuid("target_id").notNull().references(() => scanTargets.id),
+  status: varchar("status", { length: 32 }).notNull().default("queued"),
+  trigger: varchar("trigger", { length: 64 }).notNull().default("manual"),
+  summary: jsonb("summary").$type<Record<string, unknown>>().default({}),
+  scores: jsonb("scores").$type<Record<string, number>>().default({}),
+  errorMessage: text("error_message"),
+  startedAt: timestamp("started_at", { withTimezone: true }),
+  finishedAt: timestamp("finished_at", { withTimezone: true }),
+  createdByUserId: uuid("created_by_user_id").references(() => users.id),
+  ...timestamps,
+}, (t) => [
+  index("scan_runs_tenant_idx").on(t.tenantId),
+  index("scan_runs_target_idx").on(t.targetId),
+  index("scan_runs_tenant_status_idx").on(t.tenantId, t.status),
+]);
+
+export const findings = pgTable("findings", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  tenantId: uuid("tenant_id").notNull().references(() => tenants.id),
+  scanRunId: uuid("scan_run_id").references(() => scanRuns.id),
+  applicationId: uuid("application_id").references(() => applications.id),
+  module: varchar("module", { length: 64 }).notNull(),
+  severity: varchar("severity", { length: 32 }).notNull().default("medium"),
+  title: varchar("title", { length: 400 }).notNull(),
+  detail: text("detail"),
+  category: varchar("category", { length: 120 }),
+  confidence: varchar("confidence", { length: 32 }).notNull().default("scanner_signal"),
+  status: varchar("status", { length: 32 }).notNull().default("open"),
+  evidence: jsonb("evidence").$type<Record<string, unknown>>().default({}),
+  problemLibraryId: varchar("problem_library_id", { length: 64 }),
+  remediation: text("remediation"),
+  ...timestamps,
+}, (t) => [
+  index("findings_tenant_idx").on(t.tenantId),
+  index("findings_tenant_module_idx").on(t.tenantId, t.module),
+  index("findings_tenant_status_idx").on(t.tenantId, t.status),
+  index("findings_scan_run_idx").on(t.scanRunId),
+]);
+
 export type Tenant = typeof tenants.$inferSelect;
 export type User = typeof users.$inferSelect;
 export type Application = typeof applications.$inferSelect;
@@ -262,3 +317,6 @@ export type InvestigationCase = typeof investigationCases.$inferSelect;
 export type CaseEvidence = typeof caseEvidence.$inferSelect;
 export type AgentRun = typeof agentRuns.$inferSelect;
 export type ApprovalRequest = typeof approvalRequests.$inferSelect;
+export type ScanTarget = typeof scanTargets.$inferSelect;
+export type ScanRun = typeof scanRuns.$inferSelect;
+export type Finding = typeof findings.$inferSelect;

@@ -1,5 +1,11 @@
 import { Hono } from "hono";
-import { applications, approvalRequests, investigationCases } from "@finpilot/db";
+import {
+  applications,
+  approvalRequests,
+  findings,
+  investigationCases,
+  scanRuns,
+} from "@finpilot/db";
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { getDb } from "../lib/db.js";
 import { ok } from "../lib/http.js";
@@ -20,7 +26,6 @@ dashboardRoutes.get("/overview", async (c) => {
     .select({
       applications: sql<number>`count(*)::int`,
       critical: sql<number>`count(*) filter (where ${applications.criticality} = 'critical')::int`,
-      highDebt: sql<number>`count(*) filter (where coalesce(${applications.technicalDebtScore}, 0) >= 70)::int`,
     })
     .from(applications)
     .where(base);
@@ -44,6 +49,22 @@ dashboardRoutes.get("/overview", async (c) => {
     .from(approvalRequests)
     .where(eq(approvalRequests.tenantId, auth.tenantId));
 
+  const [scan] = await db
+    .select({
+      runs: sql<number>`count(*)::int`,
+    })
+    .from(scanRuns)
+    .where(eq(scanRuns.tenantId, auth.tenantId));
+
+  const [sec] = await db
+    .select({
+      openCyber: sql<number>`count(*) filter (where ${findings.module} = 'cyber' and ${findings.status} = 'open')::int`,
+      openRisk: sql<number>`count(*) filter (where ${findings.module} = 'risk' and ${findings.status} = 'open')::int`,
+      openAll: sql<number>`count(*) filter (where ${findings.status} = 'open')::int`,
+    })
+    .from(findings)
+    .where(eq(findings.tenantId, auth.tenantId));
+
   return ok(c, {
     generatedAt: new Date().toISOString(),
     dataFreshness: "live",
@@ -56,10 +77,31 @@ dashboardRoutes.get("/overview", async (c) => {
         status: "ok",
       },
       {
-        id: "applications_critical",
-        label: "Critical applications",
-        value: totals?.critical ?? 0,
-        source: "/api/v1/applications?criticality=critical",
+        id: "scan_runs",
+        label: "URL scans run",
+        value: scan?.runs ?? 0,
+        source: "/api/v1/scans",
+        status: "ok",
+      },
+      {
+        id: "open_findings",
+        label: "Open findings",
+        value: sec?.openAll ?? 0,
+        source: "/api/v1/findings?status=open",
+        status: "ok",
+      },
+      {
+        id: "cyber_open",
+        label: "Open cyber findings",
+        value: sec?.openCyber ?? 0,
+        source: "/api/v1/findings?module=cyber",
+        status: "ok",
+      },
+      {
+        id: "risk_open",
+        label: "Open risk findings",
+        value: sec?.openRisk ?? 0,
+        source: "/api/v1/findings?module=risk",
         status: "ok",
       },
       {
@@ -77,18 +119,11 @@ dashboardRoutes.get("/overview", async (c) => {
         status: "ok",
       },
       {
-        id: "security_posture",
-        label: "Security posture",
-        value: null,
-        status: "data_not_connected",
-        message: "Cybersecurity module not connected yet",
-      },
-      {
-        id: "cloud_spend",
-        label: "Cloud spend",
-        value: null,
-        status: "data_not_connected",
-        message: "Cloud cost integration not connected yet",
+        id: "critical_apps",
+        label: "Critical applications",
+        value: totals?.critical ?? 0,
+        source: "/api/v1/applications?criticality=critical",
+        status: "ok",
       },
     ],
   });

@@ -1,8 +1,9 @@
 AWSTemplateFormatVersion: "2010-09-09"
 Description: >
-  FinPilot SaaS — S3/CloudFront + API Gateway/Lambda.
-  Optional Aurora PostgreSQL Serverless v2 (MinCapacity=0, MaxCapacity=1, no NAT)
-  for usage-based compute. Prefer Neon Free via DatabaseUrl for true $0 idle.
+  FinPilot SaaS — fully serverless: S3/CloudFront + API Gateway/Lambda.
+  Optional Aurora PostgreSQL Serverless v2 (MinCapacity=0, MaxCapacity=1).
+  No NAT Gateway / no EC2. API Lambda stays outside VPC so URL scans have
+  egress; Aurora is publicly reachable with SSL + strong secrets (or use Neon).
 
 Parameters:
   ProjectName:
@@ -119,6 +120,39 @@ Resources:
         - Key: Name
           Value: !Sub "${ProjectName}-${EnvironmentName}-db-vpc"
 
+  DbInternetGateway:
+    Type: AWS::EC2::InternetGateway
+    Condition: ProvisionDb
+    Properties:
+      Tags:
+        - Key: Name
+          Value: !Sub "${ProjectName}-${EnvironmentName}-igw"
+
+  DbVpcGatewayAttachment:
+    Type: AWS::EC2::VPCGatewayAttachment
+    Condition: ProvisionDb
+    Properties:
+      VpcId: !Ref DbVpc
+      InternetGatewayId: !Ref DbInternetGateway
+
+  DbPublicRouteTable:
+    Type: AWS::EC2::RouteTable
+    Condition: ProvisionDb
+    Properties:
+      VpcId: !Ref DbVpc
+      Tags:
+        - Key: Name
+          Value: !Sub "${ProjectName}-db-public"
+
+  DbPublicRoute:
+    Type: AWS::EC2::Route
+    Condition: ProvisionDb
+    DependsOn: DbVpcGatewayAttachment
+    Properties:
+      RouteTableId: !Ref DbPublicRouteTable
+      DestinationCidrBlock: 0.0.0.0/0
+      GatewayId: !Ref DbInternetGateway
+
   DbSubnet1:
     Type: AWS::EC2::Subnet
     Condition: ProvisionDb
@@ -126,6 +160,7 @@ Resources:
       VpcId: !Ref DbVpc
       AvailabilityZone: !Select [0, !GetAZs ""]
       CidrBlock: 10.42.1.0/24
+      MapPublicIpOnLaunch: true
       Tags:
         - Key: Name
           Value: !Sub "${ProjectName}-db-a"
@@ -137,40 +172,46 @@ Resources:
       VpcId: !Ref DbVpc
       AvailabilityZone: !Select [1, !GetAZs ""]
       CidrBlock: 10.42.2.0/24
+      MapPublicIpOnLaunch: true
       Tags:
         - Key: Name
           Value: !Sub "${ProjectName}-db-b"
+
+  DbSubnet1RouteAssoc:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Condition: ProvisionDb
+    Properties:
+      SubnetId: !Ref DbSubnet1
+      RouteTableId: !Ref DbPublicRouteTable
+
+  DbSubnet2RouteAssoc:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Condition: ProvisionDb
+    Properties:
+      SubnetId: !Ref DbSubnet2
+      RouteTableId: !Ref DbPublicRouteTable
 
   DbSubnetGroup:
     Type: AWS::RDS::DBSubnetGroup
     Condition: ProvisionDb
     Properties:
-      DBSubnetGroupDescription: FinPilot Aurora subnets
+      DBSubnetGroupDescription: FinPilot Aurora public subnets (no NAT; API Lambda outside VPC)
       SubnetIds:
         - !Ref DbSubnet1
         - !Ref DbSubnet2
-
-  LambdaSecurityGroup:
-    Type: AWS::EC2::SecurityGroup
-    Condition: ProvisionDb
-    Properties:
-      GroupDescription: FinPilot API Lambda
-      VpcId: !Ref DbVpc
-      SecurityGroupEgress:
-        - IpProtocol: -1
-          CidrIp: 0.0.0.0/0
 
   DbSecurityGroup:
     Type: AWS::EC2::SecurityGroup
     Condition: ProvisionDb
     Properties:
-      GroupDescription: FinPilot Aurora
+      GroupDescription: FinPilot Aurora (SSL required; restrict CIDR in hardened prod)
       VpcId: !Ref DbVpc
       SecurityGroupIngress:
         - IpProtocol: tcp
           FromPort: 5432
           ToPort: 5432
-          SourceSecurityGroupId: !Ref LambdaSecurityGroup
+          CidrIp: 0.0.0.0/0
+          Description: Serverless API Lambda egress (prefer Neon or IP allowlist in hardened prod)
 
   DbMasterSecret:
     Type: AWS::SecretsManager::Secret
@@ -219,7 +260,7 @@ Resources:
       DBClusterIdentifier: !Ref DbCluster
       DBInstanceClass: db.serverless
       Engine: aurora-postgresql
-      PubliclyAccessible: false
+      PubliclyAccessible: true
 
   ApiFnRole:
     Type: AWS::IAM::Role
@@ -231,11 +272,8 @@ Resources:
             Principal:
               Service: lambda.amazonaws.com
             Action: sts:AssumeRole
-      ManagedPolicyArns: !If
-        - ProvisionDb
-        - - arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
-          - arn:aws:iam::aws:policy/service-role/AWSLambdaVPCAccessExecutionRole
-        - - arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
       Policies:
         - PolicyName: FinPilotDocsAccess
           PolicyDocument:
@@ -273,7 +311,7 @@ Resources:
       MemorySize: 128
       Environment:
         Variables:
-          APP_VERSION: "0.4.0"
+          APP_VERSION: "0.5.0"
       Code:
         ZipFile: |
           exports.handler = async () => ({
@@ -285,7 +323,7 @@ Resources:
             body: JSON.stringify({
               ok: true,
               service: "finpilot-api",
-              version: process.env.APP_VERSION || "0.4.0",
+              version: process.env.APP_VERSION || "0.5.0",
               ts: new Date().toISOString(),
             }),
           });
@@ -298,18 +336,11 @@ Resources:
       Handler: lambda.handler
       Role: !GetAtt ApiFnRole.Arn
       Timeout: 29
-      MemorySize: 512
-      VpcConfig: !If
-        - ProvisionDb
-        - SecurityGroupIds:
-            - !Ref LambdaSecurityGroup
-          SubnetIds:
-            - !Ref DbSubnet1
-            - !Ref DbSubnet2
-        - !Ref AWS::NoValue
+      MemorySize: 1024
+      # Outside VPC on purpose: URL scanners need internet egress without a NAT Gateway bill.
       Environment:
         Variables:
-          APP_VERSION: "0.4.0"
+          APP_VERSION: "0.5.0"
           JWT_SECRET: !Ref JwtSecret
           CORS_ORIGIN: !Ref CorsOrigin
           DOCS_BUCKET: !Ref DocsBucket
@@ -350,7 +381,7 @@ Resources:
             body: JSON.stringify({
               ok: true,
               service: "finpilot-api",
-              version: process.env.APP_VERSION || "0.4.0",
+              version: process.env.APP_VERSION || "0.5.0",
               ts: new Date().toISOString(),
               note: "Awaiting CI artifact upload",
             }),
@@ -366,12 +397,7 @@ Resources:
       Role: !GetAtt ApiFnRole.Arn
       Timeout: 120
       MemorySize: 512
-      VpcConfig:
-        SecurityGroupIds:
-          - !Ref LambdaSecurityGroup
-        SubnetIds:
-          - !Ref DbSubnet1
-          - !Ref DbSubnet2
+      # Outside VPC — Aurora is publicly reachable; avoids NAT Gateway cost.
       Environment:
         Variables:
           DATABASE_HOST: !GetAtt DbCluster.Endpoint.Address

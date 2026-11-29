@@ -13,6 +13,18 @@ type Kpi = {
   source?: string;
 };
 
+function drillHref(source?: string): string | null {
+  if (!source) return null;
+  if (source.startsWith("/api/v1/applications")) return "/app/applications/";
+  if (source.startsWith("/api/v1/aml")) return "/app/aml/";
+  if (source.startsWith("/api/v1/approvals")) return "/app/approvals/";
+  if (source.startsWith("/api/v1/scans")) return "/app/scans/";
+  if (source.includes("module=cyber")) return "/app/security/";
+  if (source.includes("module=risk")) return "/app/risk/";
+  if (source.startsWith("/api/v1/findings")) return "/app/scans/";
+  return null;
+}
+
 export default function OverviewPage() {
   const [kpis, setKpis] = useState<Kpi[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -33,43 +45,41 @@ export default function OverviewPage() {
         Executive overview
       </h1>
       <p className="mt-2 text-[color:var(--muted)]">
-        KPIs come from live APIs. Modules that are not connected show an honest empty state.
+        KPIs come from live APIs and serverless URL scans. Paste an app URL in Scans to populate
+        Risk, Cyber, Cloud, and other modules.
       </p>
       {error && <p className="mt-4 text-sm text-red-300">{error}</p>}
       <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {kpis.map((kpi) => (
-          <article
-            key={kpi.id}
-            className="rounded-xl border p-5"
-            style={{ borderColor: "var(--line)", background: "rgba(12,26,46,0.55)" }}
-          >
-            <p className="text-xs uppercase tracking-[0.16em] text-[color:var(--muted)]">
-              {kpi.label}
-            </p>
-            {kpi.status === "data_not_connected" ? (
-              <p className="mt-3 text-sm text-[color:var(--muted)]">
-                {kpi.message || "Data not connected"}
+        {kpis.map((kpi) => {
+          const href = drillHref(kpi.source);
+          return (
+            <article
+              key={kpi.id}
+              className="rounded-xl border p-5"
+              style={{ borderColor: "var(--line)", background: "rgba(12,26,46,0.55)" }}
+            >
+              <p className="text-xs uppercase tracking-[0.16em] text-[color:var(--muted)]">
+                {kpi.label}
               </p>
-            ) : (
-              <p className="mt-3 text-3xl font-semibold">{kpi.value}</p>
-            )}
-            {kpi.source?.startsWith("/api/v1/applications") && (
-              <Link href="/app/applications/" className="mt-3 inline-block text-sm" style={{ color: "var(--accent)" }}>
-                Drill down →
-              </Link>
-            )}
-            {kpi.source?.startsWith("/api/v1/aml") && (
-              <Link href="/app/aml/" className="mt-3 inline-block text-sm" style={{ color: "var(--accent)" }}>
-                Drill down →
-              </Link>
-            )}
-            {kpi.source?.startsWith("/api/v1/approvals") && (
-              <Link href="/app/approvals/" className="mt-3 inline-block text-sm" style={{ color: "var(--accent)" }}>
-                Drill down →
-              </Link>
-            )}
-          </article>
-        ))}
+              {kpi.status === "data_not_connected" ? (
+                <p className="mt-3 text-sm text-[color:var(--muted)]">
+                  {kpi.message || "Data not connected"}
+                </p>
+              ) : (
+                <p className="mt-3 text-3xl font-semibold">{kpi.value}</p>
+              )}
+              {href && (
+                <Link
+                  href={href}
+                  className="mt-3 inline-block text-sm"
+                  style={{ color: "var(--accent)" }}
+                >
+                  Drill down →
+                </Link>
+              )}
+            </article>
+          );
+        })}
       </div>
     </div>
   );

@@ -1,5 +1,20 @@
 # Release notes
 
+## 0.5.0 — URL attack-surface scans + full module surfaces
+
+### Added
+- Scans hub: paste application/website URL → run all built-in serverless scanners
+- Findings fan-out into Risk, Cyber, Cloud, Data, Ops, AI Gov, Credit, Claims, Admin
+- DB migration `0003` (`scan_targets`, `scan_runs`, `findings`)
+- SSRF guards; sidebar “soon” removed for these modules
+
+### Infra / cost
+- API + migrate Lambdas outside VPC (no NAT Gateway)
+- Aurora Serverless v2 remains scale-to-zero; public reachability for Lambda egress without NAT
+
+### Honesty
+- Findings are scanner signals / confirmed header checks — not live SIEM/EDR/cloud inventory
+
 ## 0.4.0 — AML investigation beachhead (governed AI)
 
 ### Added
