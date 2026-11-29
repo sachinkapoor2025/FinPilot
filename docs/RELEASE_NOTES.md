@@ -1,5 +1,14 @@
 # Release notes
 
+## 0.5.1 — Users invite, exports, LLM gateway stub, GTM pack
+
+### Added
+- Admin **invite user** API/UI for dual-control demos (`/api/v1/users/invite`)
+- Print/PDF exports for AML cases and scan runs (`/api/v1/exports/*`)
+- Optional `OPENAI_API_KEY` LLM enrichment on AML assist (falls back to playbook)
+- CFN `DbAllowedCidr` (+ Actions var `DB_ALLOWED_CIDR`) to tighten Aurora SG
+- GTM: `gtm/08-one-pager.md`, `gtm/09-pilot-sow.md`
+
 ## 0.5.0 — URL attack-surface scans + full module surfaces
 
 ### Added

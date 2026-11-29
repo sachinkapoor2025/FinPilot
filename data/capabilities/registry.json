@@ -1,6 +1,6 @@
 {
-  "version": "0.4.0",
-  "updatedAt": "2026-11-29",
+  "version": "0.5.0",
+  "updatedAt": "2026-11-30",
   "maturityLevels": [
     "researched",
     "designed",
@@ -187,21 +187,64 @@
       "problemIds": ["FP-P-0841", "FP-P-0850"],
       "implementationStatus": "in_development",
       "frontend": "partial",
-      "backend": "in_development",
+      "backend": "implemented",
       "database": "implemented",
-      "api": "partial",
+      "api": "implemented",
       "integration": "pending_external_credentials",
       "securityReview": "in_progress",
       "testCoverage": "partial",
       "documentation": "partial",
       "maturity": "in_development",
       "limitations": [
-        "AML playbook agent live; external LLM gateway not yet wired",
+        "Playbook default; optional OPENAI_API_KEY enrichment",
         "Eval promotion gates not complete"
       ],
       "dependencies": ["CAP-WF-001"],
       "owner": "ai_platform",
-      "releaseVersion": "0.4.0"
+      "releaseVersion": "0.5.0"
+    },
+    {
+      "id": "CAP-SCAN-001",
+      "domain": "cyber",
+      "name": "Serverless URL attack-surface scan hub",
+      "problemIds": [],
+      "implementationStatus": "implemented",
+      "frontend": "implemented",
+      "backend": "implemented",
+      "database": "implemented",
+      "api": "implemented",
+      "integration": "n/a",
+      "securityReview": "in_progress",
+      "testCoverage": "partial",
+      "documentation": "partial",
+      "maturity": "tested",
+      "limitations": [
+        "HTTP surface probes only — not full vuln scanner",
+        "Not live SIEM/EDR/cloud inventory"
+      ],
+      "dependencies": ["CAP-CORE-001"],
+      "owner": "platform",
+      "releaseVersion": "0.5.0"
+    },
+    {
+      "id": "CAP-USERS-001",
+      "domain": "foundations",
+      "name": "Tenant user invite for dual-control demos",
+      "problemIds": [],
+      "implementationStatus": "implemented",
+      "frontend": "implemented",
+      "backend": "implemented",
+      "database": "implemented",
+      "api": "implemented",
+      "integration": "n/a",
+      "securityReview": "in_progress",
+      "testCoverage": "planned",
+      "documentation": "partial",
+      "maturity": "implemented",
+      "limitations": ["No SMTP invite email — share temp password out of band"],
+      "dependencies": ["CAP-CORE-001", "CAP-WF-001"],
+      "owner": "platform",
+      "releaseVersion": "0.5.1"
     }
   ]
 }

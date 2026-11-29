@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { api } from "@/lib/api";
+import { api, openExport } from "@/lib/api";
 
 type CaseRow = {
   id: string;
@@ -239,6 +239,21 @@ export default function AmlCaseDetailPage() {
           <Link href="/app/approvals/" className="rounded-md border px-4 py-2 text-sm" style={{ borderColor: "var(--line)" }}>
             Open approvals queue
           </Link>
+          <button
+            type="button"
+            disabled={busy}
+            className="rounded-md border px-4 py-2 text-sm"
+            style={{ borderColor: "var(--line)" }}
+            onClick={async () => {
+              try {
+                await openExport(`/api/v1/exports/aml/${caseId}`);
+              } catch (e) {
+                setError(e instanceof Error ? e.message : "Export failed");
+              }
+            }}
+          >
+            Export / Print PDF
+          </button>
         </div>
       </section>
 

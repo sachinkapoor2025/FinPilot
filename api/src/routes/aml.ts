@@ -12,6 +12,7 @@ import { fail, ok } from "../lib/http.js";
 import { writeAudit } from "../lib/audit.js";
 import { requireAuth, type AuthVariables } from "../middleware/auth.js";
 import { AML_DISCLAIMER, runAmlInvestigationAssist } from "../services/aml-assist.js";
+import { enrichNarrativeWithLlm } from "../services/llm-gateway.js";
 
 const createSchema = z.object({
   title: z.string().min(3).max(300),
@@ -304,6 +305,24 @@ amlRoutes.post("/cases/:id/assist", async (c) => {
     evidence,
   });
 
+  const llm = await enrichNarrativeWithLlm({
+    baseNarrative: assist.narrativeDraft,
+    title: existing.title,
+    evidenceSummary: evidence
+      .map((e) => `${e.label}: ${e.content || ""} [${e.citation || ""}]`)
+      .join("\n"),
+  });
+  assist.narrativeDraft = llm.narrative;
+  assist.modelProvider = llm.modelProvider;
+  assist.modelId = llm.modelId;
+  assist.steps.push({
+    name: "optional_llm_gateway",
+    detail: llm.usedLlm
+      ? `Enriched with ${llm.modelProvider}/${llm.modelId}`
+      : "LLM gateway skipped (no OPENAI_API_KEY) — playbook output retained",
+    at: new Date().toISOString(),
+  });
+
   const [run] = await db
     .insert(agentRuns)
     .values({
@@ -324,6 +343,7 @@ amlRoutes.post("/cases/:id/assist", async (c) => {
         citations: assist.citations,
         disclaimer: assist.disclaimer,
         autoSar: false,
+        usedLlm: llm.usedLlm,
       },
       steps: assist.steps,
       modelProvider: assist.modelProvider,

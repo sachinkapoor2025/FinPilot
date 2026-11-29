@@ -54,4 +54,19 @@ export async function api<T>(
   return json;
 }
 
+/** Fetch an authenticated HTML export and open/print it. */
+export async function openExport(path: string) {
+  const session = getSession();
+  const res = await fetch(`${API_BASE}${path}`, {
+    headers: session?.token ? { authorization: `Bearer ${session.token}` } : {},
+  });
+  const html = await res.text();
+  if (!res.ok) {
+    throw new Error(html.slice(0, 200) || res.statusText);
+  }
+  const blob = new Blob([html], { type: "text/html" });
+  const url = URL.createObjectURL(blob);
+  window.open(url, "_blank", "noopener,noreferrer");
+}
+
 export { API_BASE };

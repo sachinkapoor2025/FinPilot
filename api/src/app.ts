@@ -12,6 +12,8 @@ import { amlRoutes } from "./routes/aml.js";
 import { approvalRoutes } from "./routes/approvals.js";
 import { scanRoutes } from "./routes/scans.js";
 import { findingRoutes } from "./routes/findings.js";
+import { userRoutes } from "./routes/users.js";
+import { exportRoutes } from "./routes/exports.js";
 
 export function createApp() {
   const app = new Hono();
@@ -46,6 +48,8 @@ export function createApp() {
   app.route("/api/v1/approvals", approvalRoutes);
   app.route("/api/v1/scans", scanRoutes);
   app.route("/api/v1/findings", findingRoutes);
+  app.route("/api/v1/users", userRoutes);
+  app.route("/api/v1/exports", exportRoutes);
 
   app.notFound((c) =>
     c.json({ error: { code: "not_found", message: "Route not found" } }, 404),

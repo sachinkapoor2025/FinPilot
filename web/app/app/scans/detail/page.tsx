@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { api } from "@/lib/api";
+import { api, openExport } from "@/lib/api";
 
 type Finding = {
   id: string;
@@ -79,6 +79,21 @@ export default function ScanDetailPage() {
       {data.run.errorMessage && (
         <p className="mt-4 text-sm text-red-300">{data.run.errorMessage}</p>
       )}
+
+      <button
+        type="button"
+        className="mt-4 rounded-md border px-4 py-2 text-sm"
+        style={{ borderColor: "var(--line)" }}
+        onClick={async () => {
+          try {
+            await openExport(`/api/v1/exports/scans/${data.run.id}`);
+          } catch (e) {
+            setError(e instanceof Error ? e.message : "Export failed");
+          }
+        }}
+      >
+        Export / Print PDF
+      </button>
 
       <div className="mt-6 flex flex-wrap gap-3 text-sm">
         {Object.entries(data.run.scores || {}).map(([k, v]) => (

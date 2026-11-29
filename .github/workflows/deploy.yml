@@ -109,7 +109,8 @@ jobs:
               JwtSecret="$JWT_SECRET_VALUE" \
               DatabaseUrl="$DATABASE_URL_VALUE" \
               ProvisionServerlessDatabase="$PROVISION_DB" \
-              CorsOrigin="*"
+              CorsOrigin="*" \
+              DbAllowedCidr="${{ vars.DB_ALLOWED_CIDR || '0.0.0.0/0' }}"
 
           BUCKET=$(aws cloudformation describe-stacks --stack-name "$STACK_NAME" --query "Stacks[0].Outputs[?OutputKey=='SiteBucketName'].OutputValue" --output text)
           ARTIFACT_BUCKET=$(aws cloudformation describe-stacks --stack-name "$STACK_NAME" --query "Stacks[0].Outputs[?OutputKey=='ArtifactBucketName'].OutputValue" --output text)

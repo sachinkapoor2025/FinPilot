@@ -32,6 +32,12 @@ Parameters:
   CorsOrigin:
     Type: String
     Default: "*"
+  DbAllowedCidr:
+    Type: String
+    Default: "0.0.0.0/0"
+    Description: >
+      CIDR allowed to reach Aurora:5432. Prefer your office/VPN CIDR.
+      0.0.0.0/0 is demo-only; tighten for production. Neon avoids public Aurora.
 
 Conditions:
   ProvisionDb: !Equals [!Ref ProvisionServerlessDatabase, "true"]
@@ -210,8 +216,8 @@ Resources:
         - IpProtocol: tcp
           FromPort: 5432
           ToPort: 5432
-          CidrIp: 0.0.0.0/0
-          Description: Serverless API Lambda egress (prefer Neon or IP allowlist in hardened prod)
+          CidrIp: !Ref DbAllowedCidr
+          Description: Restrict with DbAllowedCidr (demo default 0.0.0.0/0)
 
   DbMasterSecret:
     Type: AWS::SecretsManager::Secret
@@ -311,7 +317,7 @@ Resources:
       MemorySize: 128
       Environment:
         Variables:
-          APP_VERSION: "0.5.0"
+          APP_VERSION: "0.5.1"
       Code:
         ZipFile: |
           exports.handler = async () => ({
@@ -323,7 +329,7 @@ Resources:
             body: JSON.stringify({
               ok: true,
               service: "finpilot-api",
-              version: process.env.APP_VERSION || "0.5.0",
+              version: process.env.APP_VERSION || "0.5.1",
               ts: new Date().toISOString(),
             }),
           });
@@ -340,7 +346,7 @@ Resources:
       # Outside VPC on purpose: URL scanners need internet egress without a NAT Gateway bill.
       Environment:
         Variables:
-          APP_VERSION: "0.5.0"
+          APP_VERSION: "0.5.1"
           JWT_SECRET: !Ref JwtSecret
           CORS_ORIGIN: !Ref CorsOrigin
           DOCS_BUCKET: !Ref DocsBucket
@@ -381,7 +387,7 @@ Resources:
             body: JSON.stringify({
               ok: true,
               service: "finpilot-api",
-              version: process.env.APP_VERSION || "0.5.0",
+              version: process.env.APP_VERSION || "0.5.1",
               ts: new Date().toISOString(),
               note: "Awaiting CI artifact upload",
             }),
