@@ -43,9 +43,10 @@ jobs:
           cache: npm
       - name: Install
         run: npm ci
-      - name: Generate & migrate DB
+      - name: Migrate DB
         run: |
-          npm run db:generate
+          # Use committed migrations only — never db:generate in CI
+          # (generate against a missing snapshot recreates tables and fails migrate).
           npm run db:migrate
       - name: Test API
         run: npm test
