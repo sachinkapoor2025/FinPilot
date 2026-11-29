@@ -313,6 +313,7 @@ Resources:
           JWT_SECRET: !Ref JwtSecret
           CORS_ORIGIN: !Ref CorsOrigin
           DOCS_BUCKET: !Ref DocsBucket
+          DATA_DIR: /var/task/data
           DATABASE_URL: !If
             - UseExternalDb
             - !Ref DatabaseUrl

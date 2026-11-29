@@ -27,11 +27,19 @@ let indexCache: Record<string, unknown> | null = null;
 
 function libraryRoot() {
   if (process.env.DATA_DIR) return join(process.env.DATA_DIR, "problem-library");
+  const here = (() => {
+    try {
+      return dirname(fileURLToPath(import.meta.url));
+    } catch {
+      return process.cwd();
+    }
+  })();
   const candidates = [
     join(process.cwd(), "data/problem-library"),
+    join(here, "data/problem-library"),
     join(process.cwd(), "../data/problem-library"),
-    join(dirname(fileURLToPath(import.meta.url)), "../../../data/problem-library"),
-    join(dirname(fileURLToPath(import.meta.url)), "../../data/problem-library"),
+    join(here, "../../../data/problem-library"),
+    join(here, "../../data/problem-library"),
   ];
   for (const p of candidates) {
     try {
@@ -41,7 +49,9 @@ function libraryRoot() {
       /* try next */
     }
   }
-  return candidates[0];
+  throw new Error(
+    `Problem library data not found (set DATA_DIR). Tried: ${candidates.join(", ")}`,
+  );
 }
 
 export function loadProblemIndex() {

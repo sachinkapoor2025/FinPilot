@@ -13,11 +13,19 @@ let cache: Registry | null = null;
 
 function root() {
   if (process.env.DATA_DIR) return join(process.env.DATA_DIR, "capabilities");
+  const here = (() => {
+    try {
+      return dirname(fileURLToPath(import.meta.url));
+    } catch {
+      return process.cwd();
+    }
+  })();
   const candidates = [
     join(process.cwd(), "data/capabilities"),
+    join(here, "data/capabilities"),
     join(process.cwd(), "../data/capabilities"),
-    join(dirname(fileURLToPath(import.meta.url)), "../../../data/capabilities"),
-    join(dirname(fileURLToPath(import.meta.url)), "../../data/capabilities"),
+    join(here, "../../../data/capabilities"),
+    join(here, "../../data/capabilities"),
   ];
   for (const p of candidates) {
     try {
@@ -27,7 +35,9 @@ function root() {
       /* try next */
     }
   }
-  return candidates[0];
+  throw new Error(
+    `Capability registry data not found (set DATA_DIR). Tried: ${candidates.join(", ")}`,
+  );
 }
 
 export function loadCapabilityRegistry(): Registry {

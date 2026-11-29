@@ -30,4 +30,10 @@ cpSync(join("..", "packages", "db", "drizzle"), join("dist", "drizzle"), {
   recursive: true,
 });
 
-console.log("Built api/dist/lambda.js + migrate-lambda.js + drizzle/");
+// Bundle research/capability JSON so Lambda can serve problem + capability APIs
+rmSync(join("dist", "data"), { recursive: true, force: true });
+cpSync(join("..", "data"), join("dist", "data"), { recursive: true });
+
+console.log(
+  "Built api/dist/lambda.js + migrate-lambda.js + drizzle/ + data/",
+);

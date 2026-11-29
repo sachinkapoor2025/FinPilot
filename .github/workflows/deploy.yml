@@ -78,7 +78,7 @@ jobs:
       - name: Build API artifact
         run: |
           npm run build:api
-          (cd api/dist && zip -r ../lambda.zip lambda.js migrate-lambda.js drizzle lambda.js.map migrate-lambda.js.map)
+          (cd api/dist && zip -r ../lambda.zip lambda.js migrate-lambda.js drizzle data lambda.js.map migrate-lambda.js.map)
 
       - name: Build web
         working-directory: web
