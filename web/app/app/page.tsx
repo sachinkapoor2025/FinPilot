@@ -58,6 +58,16 @@ export default function OverviewPage() {
                 Drill down →
               </Link>
             )}
+            {kpi.source?.startsWith("/api/v1/aml") && (
+              <Link href="/app/aml/" className="mt-3 inline-block text-sm" style={{ color: "var(--accent)" }}>
+                Drill down →
+              </Link>
+            )}
+            {kpi.source?.startsWith("/api/v1/approvals") && (
+              <Link href="/app/approvals/" className="mt-3 inline-block text-sm" style={{ color: "var(--accent)" }}>
+                Drill down →
+              </Link>
+            )}
           </article>
         ))}
       </div>

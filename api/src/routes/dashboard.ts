@@ -1,5 +1,5 @@
 import { Hono } from "hono";
-import { applications } from "@finpilot/db";
+import { applications, approvalRequests, investigationCases } from "@finpilot/db";
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { getDb } from "../lib/db.js";
 import { ok } from "../lib/http.js";
@@ -25,6 +25,25 @@ dashboardRoutes.get("/overview", async (c) => {
     .from(applications)
     .where(base);
 
+  const [aml] = await db
+    .select({
+      openCases: sql<number>`count(*) filter (where ${investigationCases.status} in ('open','investigating','pending_approval','escalated'))::int`,
+    })
+    .from(investigationCases)
+    .where(
+      and(
+        eq(investigationCases.tenantId, auth.tenantId),
+        eq(investigationCases.pack, "aml_kyc"),
+      ),
+    );
+
+  const [approvals] = await db
+    .select({
+      pending: sql<number>`count(*) filter (where ${approvalRequests.status} = 'pending')::int`,
+    })
+    .from(approvalRequests)
+    .where(eq(approvalRequests.tenantId, auth.tenantId));
+
   return ok(c, {
     generatedAt: new Date().toISOString(),
     dataFreshness: "live",
@@ -44,10 +63,17 @@ dashboardRoutes.get("/overview", async (c) => {
         status: "ok",
       },
       {
-        id: "technical_debt_high",
-        label: "High technical debt",
-        value: totals?.highDebt ?? 0,
-        source: "/api/v1/applications",
+        id: "aml_open_cases",
+        label: "Open AML cases",
+        value: aml?.openCases ?? 0,
+        source: "/api/v1/aml/cases",
+        status: "ok",
+      },
+      {
+        id: "approvals_pending",
+        label: "Pending approvals",
+        value: approvals?.pending ?? 0,
+        source: "/api/v1/approvals?status=pending",
         status: "ok",
       },
       {
@@ -56,13 +82,6 @@ dashboardRoutes.get("/overview", async (c) => {
         value: null,
         status: "data_not_connected",
         message: "Cybersecurity module not connected yet",
-      },
-      {
-        id: "compliance_status",
-        label: "Compliance status",
-        value: null,
-        status: "data_not_connected",
-        message: "Risk & compliance module not connected yet",
       },
       {
         id: "cloud_spend",

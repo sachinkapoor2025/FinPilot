@@ -161,7 +161,104 @@ export const integrations = pgTable("integrations", {
   index("integrations_tenant_idx").on(t.tenantId),
 ]);
 
+/** AML/KYC investigation cases — AI assist only; no auto-SAR */
+export const investigationCases = pgTable("investigation_cases", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  tenantId: uuid("tenant_id").notNull().references(() => tenants.id),
+  caseNumber: varchar("case_number", { length: 64 }).notNull(),
+  pack: varchar("pack", { length: 64 }).notNull().default("aml_kyc"),
+  title: varchar("title", { length: 300 }).notNull(),
+  status: varchar("status", { length: 32 }).notNull().default("open"),
+  severity: varchar("severity", { length: 32 }).notNull().default("medium"),
+  alertSource: varchar("alert_source", { length: 120 }),
+  customerRef: varchar("customer_ref", { length: 200 }),
+  summary: text("summary"),
+  facts: jsonb("facts").$type<Record<string, unknown>>().default({}),
+  signals: jsonb("signals").$type<string[]>().default([]),
+  hypotheses: jsonb("hypotheses").$type<
+    Array<{ text: string; confidence?: string; source: "human" | "ai"; runId?: string }>
+  >().default([]),
+  narrativeDraft: text("narrative_draft"),
+  narrativeFinal: text("narrative_final"),
+  playbookProblemIds: jsonb("playbook_problem_ids").$type<string[]>().default([]),
+  assignedToUserId: uuid("assigned_to_user_id").references(() => users.id),
+  createdByUserId: uuid("created_by_user_id").references(() => users.id),
+  closedAt: timestamp("closed_at", { withTimezone: true }),
+  ...timestamps,
+}, (t) => [
+  uniqueIndex("investigation_cases_tenant_number_uidx").on(t.tenantId, t.caseNumber),
+  index("investigation_cases_tenant_idx").on(t.tenantId),
+  index("investigation_cases_tenant_status_idx").on(t.tenantId, t.status),
+]);
+
+export const caseEvidence = pgTable("case_evidence", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  tenantId: uuid("tenant_id").notNull().references(() => tenants.id),
+  caseId: uuid("case_id").notNull().references(() => investigationCases.id),
+  kind: varchar("kind", { length: 64 }).notNull().default("note"),
+  label: varchar("label", { length: 300 }).notNull(),
+  content: text("content"),
+  sourceSystem: varchar("source_system", { length: 120 }),
+  citation: varchar("citation", { length: 500 }),
+  metadata: jsonb("metadata").$type<Record<string, unknown>>().default({}),
+  createdByUserId: uuid("created_by_user_id").references(() => users.id),
+  ...timestamps,
+}, (t) => [
+  index("case_evidence_case_idx").on(t.caseId),
+  index("case_evidence_tenant_idx").on(t.tenantId),
+]);
+
+export const agentRuns = pgTable("agent_runs", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  tenantId: uuid("tenant_id").notNull().references(() => tenants.id),
+  caseId: uuid("case_id").references(() => investigationCases.id),
+  agentKey: varchar("agent_key", { length: 120 }).notNull(),
+  agentVersion: varchar("agent_version", { length: 64 }).notNull().default("0.1.0"),
+  status: varchar("status", { length: 32 }).notNull().default("succeeded"),
+  trigger: varchar("trigger", { length: 64 }).notNull().default("manual"),
+  input: jsonb("input").$type<Record<string, unknown>>().default({}),
+  output: jsonb("output").$type<Record<string, unknown>>().default({}),
+  steps: jsonb("steps").$type<
+    Array<{ name: string; detail?: string; at: string }>
+  >().default([]),
+  modelProvider: varchar("model_provider", { length: 64 }).notNull().default("playbook"),
+  modelId: varchar("model_id", { length: 120 }).notNull().default("finpilot-aml-playbook-v1"),
+  startedAt: timestamp("started_at", { withTimezone: true }).defaultNow().notNull(),
+  finishedAt: timestamp("finished_at", { withTimezone: true }),
+  createdByUserId: uuid("created_by_user_id").references(() => users.id),
+  ...timestamps,
+}, (t) => [
+  index("agent_runs_tenant_idx").on(t.tenantId),
+  index("agent_runs_case_idx").on(t.caseId),
+]);
+
+/** Human-in-the-loop approvals — agents cannot self-approve */
+export const approvalRequests = pgTable("approval_requests", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  tenantId: uuid("tenant_id").notNull().references(() => tenants.id),
+  caseId: uuid("case_id").references(() => investigationCases.id),
+  agentRunId: uuid("agent_run_id").references(() => agentRuns.id),
+  type: varchar("type", { length: 64 }).notNull(),
+  title: varchar("title", { length: 300 }).notNull(),
+  status: varchar("status", { length: 32 }).notNull().default("pending"),
+  level: integer("level").notNull().default(1),
+  payload: jsonb("payload").$type<Record<string, unknown>>().default({}),
+  requestedByUserId: uuid("requested_by_user_id").references(() => users.id),
+  decidedByUserId: uuid("decided_by_user_id").references(() => users.id),
+  decisionNote: text("decision_note"),
+  decidedAt: timestamp("decided_at", { withTimezone: true }),
+  ...timestamps,
+}, (t) => [
+  index("approval_requests_tenant_idx").on(t.tenantId),
+  index("approval_requests_tenant_status_idx").on(t.tenantId, t.status),
+  index("approval_requests_case_idx").on(t.caseId),
+]);
+
 export type Tenant = typeof tenants.$inferSelect;
 export type User = typeof users.$inferSelect;
 export type Application = typeof applications.$inferSelect;
 export type Integration = typeof integrations.$inferSelect;
+export type InvestigationCase = typeof investigationCases.$inferSelect;
+export type CaseEvidence = typeof caseEvidence.$inferSelect;
+export type AgentRun = typeof agentRuns.$inferSelect;
+export type ApprovalRequest = typeof approvalRequests.$inferSelect;

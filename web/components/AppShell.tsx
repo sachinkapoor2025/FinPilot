@@ -8,6 +8,8 @@ import { getSession, setSession } from "@/lib/api";
 const nav = [
   { href: "/app/", label: "Overview" },
   { href: "/app/applications/", label: "Applications" },
+  { href: "/app/aml/", label: "AML/KYC" },
+  { href: "/app/approvals/", label: "Approvals" },
   { href: "/app/problems/", label: "Problem library" },
   { href: "/app/capabilities/", label: "Capability registry" },
   { href: "/app/integrations/", label: "Integrations" },
@@ -17,11 +19,8 @@ const nav = [
   { href: "/app/data/", label: "Data Governance", soon: true },
   { href: "/app/ops/", label: "IT Operations", soon: true },
   { href: "/app/ai-governance/", label: "AI Governance", soon: true },
-  { href: "/app/aml/", label: "AML/KYC", soon: true },
   { href: "/app/credit/", label: "Credit Intelligence", soon: true },
   { href: "/app/claims/", label: "Insurance Claims", soon: true },
-  { href: "/app/assistant/", label: "AI Assistant", soon: true },
-  { href: "/app/approvals/", label: "Approvals", soon: true },
   { href: "/app/admin/", label: "Administration", soon: true },
 ];
 
@@ -62,7 +61,10 @@ export function AppShell({ children }: { children: ReactNode }) {
         <p className="mt-2 text-xs text-[color:var(--muted)]">{email}</p>
         <nav className="mt-8 space-y-1 text-sm">
           {nav.map((item) => {
-            const active = pathname === item.href;
+            const active =
+              item.href === "/app/"
+                ? pathname === "/app" || pathname === "/app/"
+                : Boolean(pathname?.startsWith(item.href.replace(/\/$/, "")));
             return (
               <Link
                 key={item.href}

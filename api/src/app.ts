@@ -8,6 +8,8 @@ import { dashboardRoutes } from "./routes/dashboard.js";
 import { problemRoutes } from "./routes/problems.js";
 import { capabilityRoutes } from "./routes/capabilities.js";
 import { integrationRoutes } from "./routes/integrations.js";
+import { amlRoutes } from "./routes/aml.js";
+import { approvalRoutes } from "./routes/approvals.js";
 
 export function createApp() {
   const app = new Hono();
@@ -38,6 +40,8 @@ export function createApp() {
   app.route("/api/v1/problems", problemRoutes);
   app.route("/api/v1/capabilities", capabilityRoutes);
   app.route("/api/v1/integrations", integrationRoutes);
+  app.route("/api/v1/aml", amlRoutes);
+  app.route("/api/v1/approvals", approvalRoutes);
 
   app.notFound((c) =>
     c.json({ error: { code: "not_found", message: "Route not found" } }, 404),

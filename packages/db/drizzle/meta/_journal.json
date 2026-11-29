@@ -15,6 +15,13 @@
       "when": 1795897120433,
       "tag": "0001_foamy_unus",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1795984800000,
+      "tag": "0002_aml_workbench",
+      "breakpoints": true
     }
   ]
 }

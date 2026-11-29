@@ -1,5 +1,19 @@
 # Release notes
 
+## 0.4.0 — AML investigation beachhead (governed AI)
+
+### Added
+- AML/KYC case workbench (create, evidence, detail)
+- Playbook-based investigation assist with labelled hypotheses + agent run traces
+- SAR dual-control approvals with separation of duties (no self-approve)
+- Overview KPIs for open AML cases and pending approvals
+- DB migration `0002_aml_workbench`
+- Docs: `docs/AML_WORKBENCH.md`
+
+### Guards
+- AI never auto-files SAR
+- Approval does not transmit to any regulator
+
 ## 0.3.0-local — Future-proof expansion artifacts + P1 library/registry (unreleased)
 
 **Not committed/pushed/deployed** until explicitly authorised.

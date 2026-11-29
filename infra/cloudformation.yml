@@ -273,7 +273,7 @@ Resources:
       MemorySize: 128
       Environment:
         Variables:
-          APP_VERSION: "0.3.0"
+          APP_VERSION: "0.4.0"
       Code:
         ZipFile: |
           exports.handler = async () => ({
@@ -285,7 +285,7 @@ Resources:
             body: JSON.stringify({
               ok: true,
               service: "finpilot-api",
-              version: process.env.APP_VERSION || "0.3.0",
+              version: process.env.APP_VERSION || "0.4.0",
               ts: new Date().toISOString(),
             }),
           });
@@ -309,7 +309,7 @@ Resources:
         - !Ref AWS::NoValue
       Environment:
         Variables:
-          APP_VERSION: "0.3.0"
+          APP_VERSION: "0.4.0"
           JWT_SECRET: !Ref JwtSecret
           CORS_ORIGIN: !Ref CorsOrigin
           DOCS_BUCKET: !Ref DocsBucket
@@ -350,7 +350,7 @@ Resources:
             body: JSON.stringify({
               ok: true,
               service: "finpilot-api",
-              version: process.env.APP_VERSION || "0.3.0",
+              version: process.env.APP_VERSION || "0.4.0",
               ts: new Date().toISOString(),
               note: "Awaiting CI artifact upload",
             }),
