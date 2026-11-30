@@ -14,6 +14,7 @@ import { scanRoutes } from "./routes/scans.js";
 import { findingRoutes } from "./routes/findings.js";
 import { userRoutes } from "./routes/users.js";
 import { exportRoutes } from "./routes/exports.js";
+import { auditRoutes } from "./routes/audit.js";
 
 export function createApp() {
   const app = new Hono();
@@ -50,6 +51,7 @@ export function createApp() {
   app.route("/api/v1/findings", findingRoutes);
   app.route("/api/v1/users", userRoutes);
   app.route("/api/v1/exports", exportRoutes);
+  app.route("/api/v1/audit", auditRoutes);
 
   app.notFound((c) =>
     c.json({ error: { code: "not_found", message: "Route not found" } }, 404),

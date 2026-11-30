@@ -34,6 +34,8 @@ export const users = pgTable("users", {
   passwordHash: text("password_hash").notNull(),
   status: varchar("status", { length: 32 }).notNull().default("active"),
   mfaEnabled: boolean("mfa_enabled").notNull().default(false),
+  /** AES-GCM ciphertext of TOTP secret (base64); null when MFA off */
+  mfaSecret: text("mfa_secret"),
   lastLoginAt: timestamp("last_login_at", { withTimezone: true }),
   ...timestamps,
 }, (t) => [

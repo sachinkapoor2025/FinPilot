@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { api, getSession } from "@/lib/api";
+import { API_BASE, api, getSession, openExport } from "@/lib/api";
 import { FindingsModulePage } from "@/components/FindingsModulePage";
 
 type UserRow = {
@@ -20,6 +20,9 @@ export default function AdminPage() {
   const [roles, setRoles] = useState<Array<{ key: string; name: string }>>([]);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [mfaEnabled, setMfaEnabled] = useState(false);
+  const [enroll, setEnroll] = useState<{ secret: string; otpauthUrl: string } | null>(null);
+  const [totp, setTotp] = useState("");
   const [invite, setInvite] = useState({
     email: "",
     displayName: "",
@@ -45,6 +48,9 @@ export default function AdminPage() {
     api<{ runs: number; openFindings: number }>("/api/v1/scans/stats/summary").then((res) => {
       if (res.data) setStats(res.data);
     });
+    api<{ user: { mfaEnabled?: boolean } }>("/api/v1/auth/me").then((res) => {
+      if (res.data?.user?.mfaEnabled) setMfaEnabled(true);
+    });
     loadUsers();
   }, []);
 
@@ -69,6 +75,64 @@ export default function AdminPage() {
     await loadUsers();
   }
 
+  async function startMfa() {
+    setError(null);
+    setNotice(null);
+    const res = await api<{ secret: string; otpauthUrl: string; notice?: string }>(
+      "/api/v1/auth/mfa/enroll",
+      { method: "POST", body: "{}" },
+    );
+    if (res.error || !res.data) {
+      setError(res.error?.message || "MFA enroll failed");
+      return;
+    }
+    setEnroll({ secret: res.data.secret, otpauthUrl: res.data.otpauthUrl });
+    setNotice(res.data.notice || "Scan the secret, then confirm with a code.");
+  }
+
+  async function confirmMfa() {
+    setError(null);
+    const res = await api<{ mfaEnabled: boolean }>("/api/v1/auth/mfa/confirm", {
+      method: "POST",
+      body: JSON.stringify({ totp }),
+    });
+    if (res.error) {
+      setError(res.error.message);
+      return;
+    }
+    setMfaEnabled(true);
+    setEnroll(null);
+    setTotp("");
+    setNotice("MFA enabled for your account.");
+  }
+
+  async function downloadAudit(format: "json" | "csv" | "html") {
+    setError(null);
+    try {
+      if (format === "html") {
+        await openExport("/api/v1/audit/export?format=html");
+        return;
+      }
+      const session = getSession();
+      const res = await fetch(`${API_BASE}/api/v1/audit/export?format=${format}`, {
+        headers: session?.token ? { authorization: `Bearer ${session.token}` } : {},
+      });
+      if (!res.ok) {
+        const json = await res.json().catch(() => ({}));
+        throw new Error(json?.error?.message || res.statusText);
+      }
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `finpilot-audit.${format === "csv" ? "csv" : "json"}`;
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Audit export failed");
+    }
+  }
+
   return (
     <div className="space-y-10">
       <div>
@@ -76,8 +140,7 @@ export default function AdminPage() {
           Administration
         </h1>
         <p className="mt-2 text-[color:var(--muted)]">
-          Tenant admin: invite a second user for SAR dual-control demos. Infra stays serverless
-          (no NAT / no EC2).
+          Invite users for dual-control, enable MFA, and export audit evidence for exams.
         </p>
         <dl className="mt-6 grid gap-3 sm:grid-cols-3 text-sm">
           <div className="rounded-xl border p-4" style={{ borderColor: "var(--line)" }}>
@@ -89,8 +152,8 @@ export default function AdminPage() {
             <dd className="mt-1 font-medium">{stats?.runs ?? "—"}</dd>
           </div>
           <div className="rounded-xl border p-4" style={{ borderColor: "var(--line)" }}>
-            <dt className="text-[color:var(--muted)]">Open findings</dt>
-            <dd className="mt-1 font-medium">{stats?.openFindings ?? "—"}</dd>
+            <dt className="text-[color:var(--muted)]">MFA</dt>
+            <dd className="mt-1 font-medium">{mfaEnabled ? "Enabled" : "Off"}</dd>
           </div>
         </dl>
         <p className="mt-4 text-sm">
@@ -104,12 +167,89 @@ export default function AdminPage() {
         className="rounded-xl border p-4"
         style={{ borderColor: "var(--line)", background: "rgba(12,26,46,0.45)" }}
       >
-        <h2 className="text-lg font-semibold">Invite user (dual-control)</h2>
+        <h2 className="text-lg font-semibold">MFA (TOTP)</h2>
         <p className="mt-1 text-sm text-[color:var(--muted)]">
-          Create a second analyst/admin. Share tenant slug + temp password out of band (no SMTP yet).
+          Authenticator-app MFA for your user. Required step-up after password when enabled.
         </p>
         {error && <p className="mt-3 text-sm text-red-300">{error}</p>}
         {notice && <p className="mt-3 text-sm text-teal-200">{notice}</p>}
+        {!mfaEnabled && !enroll && (
+          <button
+            type="button"
+            className="mt-4 rounded-md px-4 py-2 text-sm font-medium"
+            style={{ background: "var(--accent)", color: "#04212a" }}
+            onClick={startMfa}
+          >
+            Enroll MFA
+          </button>
+        )}
+        {enroll && (
+          <div className="mt-4 space-y-2 text-sm">
+            <p className="break-all text-[color:var(--muted)]">Secret: {enroll.secret}</p>
+            <p className="break-all text-xs text-[color:var(--muted)]">{enroll.otpauthUrl}</p>
+            <input
+              className="rounded-md border bg-transparent px-3 py-2 text-sm"
+              style={{ borderColor: "var(--line)" }}
+              placeholder="6-digit code"
+              value={totp}
+              onChange={(e) => setTotp(e.target.value)}
+            />
+            <button
+              type="button"
+              className="ml-2 rounded-md px-4 py-2 text-sm font-medium"
+              style={{ background: "var(--accent)", color: "#04212a" }}
+              onClick={confirmMfa}
+            >
+              Confirm MFA
+            </button>
+          </div>
+        )}
+      </section>
+
+      <section
+        className="rounded-xl border p-4"
+        style={{ borderColor: "var(--line)", background: "rgba(12,26,46,0.45)" }}
+      >
+        <h2 className="text-lg font-semibold">Audit export (exam pack)</h2>
+        <p className="mt-1 text-sm text-[color:var(--muted)]">
+          Last 30 days of append-only audit events for this tenant.
+        </p>
+        <div className="mt-4 flex flex-wrap gap-2">
+          <button
+            type="button"
+            className="rounded-md border px-3 py-2 text-sm"
+            style={{ borderColor: "var(--line)" }}
+            onClick={() => downloadAudit("json")}
+          >
+            JSON
+          </button>
+          <button
+            type="button"
+            className="rounded-md border px-3 py-2 text-sm"
+            style={{ borderColor: "var(--line)" }}
+            onClick={() => downloadAudit("csv")}
+          >
+            CSV
+          </button>
+          <button
+            type="button"
+            className="rounded-md border px-3 py-2 text-sm"
+            style={{ borderColor: "var(--line)" }}
+            onClick={() => downloadAudit("html")}
+          >
+            Print / PDF
+          </button>
+        </div>
+      </section>
+
+      <section
+        className="rounded-xl border p-4"
+        style={{ borderColor: "var(--line)", background: "rgba(12,26,46,0.45)" }}
+      >
+        <h2 className="text-lg font-semibold">Invite user (dual-control)</h2>
+        <p className="mt-1 text-sm text-[color:var(--muted)]">
+          Create a second analyst/admin. Emails send when RESEND_API_KEY + MAIL_FROM are configured.
+        </p>
         <div className="mt-4 grid gap-2">
           <input
             className="rounded-md border bg-transparent px-3 py-2 text-sm"

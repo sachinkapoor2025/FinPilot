@@ -109,6 +109,11 @@ export async function runMigrations(databaseUrl = env.databaseUrl): Promise<{
       }
     }
 
+    // Ensure MFA column exists even if journal drifted
+    await client
+      .unsafe(`ALTER TABLE "users" ADD COLUMN IF NOT EXISTS "mfa_secret" text`)
+      .catch(() => undefined);
+
     return { ok: true, migrationsFolder, tables, repaired };
   } finally {
     await client.end({ timeout: 5 });

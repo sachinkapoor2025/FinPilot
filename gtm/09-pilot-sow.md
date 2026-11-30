@@ -12,6 +12,9 @@
 | URL attack-surface scans → module findings | Yes |
 | Dual-control approvals (SoD) | Yes |
 | Export (print/PDF via browser) | Yes |
+| MFA (TOTP) + audit export | Yes |
+| OIDC SSO | Yes when IdP env configured |
+| Invite email (Resend) | Optional when API keys set |
 | Live TM / CrowdStrike / AWS inventory connectors | No (credentials phase-2) |
 | Production on-prem Helm | No |
 
@@ -31,7 +34,7 @@
 - Convert to Platform ARR: seats + scan/agent usage  
 
 ## 6. Out of scope
-Auto-remediation, pen-test exploitation, binding credit/claims decisions, SSO/SCIM (roadmap)
+Auto-remediation, pen-test exploitation, binding credit/claims decisions, SCIM (roadmap)
 
 ## Sign-off
 Customer: __________ Date: __  

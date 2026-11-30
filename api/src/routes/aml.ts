@@ -344,6 +344,14 @@ amlRoutes.post("/cases/:id/assist", async (c) => {
         disclaimer: assist.disclaimer,
         autoSar: false,
         usedLlm: llm.usedLlm,
+        governance: {
+          promptHash: llm.promptHash,
+          policyVersion: llm.policyVersion,
+          suggestionOnly: llm.suggestionOnly,
+          noAutoSar: llm.noAutoSar,
+          modelProvider: llm.modelProvider,
+          modelId: llm.modelId,
+        },
       },
       steps: assist.steps,
       modelProvider: assist.modelProvider,
@@ -386,6 +394,9 @@ amlRoutes.post("/cases/:id/assist", async (c) => {
     detail: {
       caseId: existing.id,
       modelId: assist.modelId,
+      modelProvider: assist.modelProvider,
+      promptHash: llm.promptHash,
+      policyVersion: llm.policyVersion,
       autoSar: false,
     },
   });
@@ -400,6 +411,15 @@ amlRoutes.post("/cases/:id/assist", async (c) => {
       playbookProblems: assist.playbookProblems,
       citations: assist.citations,
       disclaimer: assist.disclaimer,
+      governance: {
+        promptHash: llm.promptHash,
+        policyVersion: llm.policyVersion,
+        suggestionOnly: true,
+        noAutoSar: true,
+        modelProvider: llm.modelProvider,
+        modelId: llm.modelId,
+        usedLlm: llm.usedLlm,
+      },
     },
   });
 });

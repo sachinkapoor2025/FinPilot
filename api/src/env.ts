@@ -31,9 +31,17 @@ export const env = {
     return requireEnv("JWT_SECRET", "dev-only-change-me-finpilot-jwt");
   },
   get appVersion() {
-    return process.env.APP_VERSION || "0.5.1";
+    return process.env.APP_VERSION || "0.5.2";
   },
   get corsOrigin() {
     return process.env.CORS_ORIGIN || "*";
+  },
+  get oidcConfigured() {
+    return Boolean(
+      process.env.OIDC_ISSUER &&
+        process.env.OIDC_CLIENT_ID &&
+        process.env.OIDC_CLIENT_SECRET &&
+        process.env.OIDC_REDIRECT_URI,
+    );
   },
 };

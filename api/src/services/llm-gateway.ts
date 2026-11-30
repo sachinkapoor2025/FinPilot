@@ -1,12 +1,45 @@
+import { createHash } from "node:crypto";
+
+export type ModelGovernance = {
+  narrative: string;
+  modelProvider: string;
+  modelId: string;
+  usedLlm: boolean;
+  promptHash: string;
+  policyVersion: string;
+  suggestionOnly: true;
+  noAutoSar: true;
+};
+
+const POLICY_VERSION = "finpilot-ai-gov-v1";
+
+function hashPrompt(parts: string[]): string {
+  return createHash("sha256").update(parts.join("\n---\n")).digest("hex").slice(0, 16);
+}
+
 /**
  * Optional external LLM gateway. Without OPENAI_API_KEY, callers keep playbook output.
  * Never used to auto-file SAR or bypass human approval.
+ * Always returns model-governance metadata for audit / exam evidence.
  */
 export async function enrichNarrativeWithLlm(input: {
   baseNarrative: string;
   title: string;
   evidenceSummary: string;
-}): Promise<{ narrative: string; modelProvider: string; modelId: string; usedLlm: boolean }> {
+}): Promise<ModelGovernance> {
+  const promptHash = hashPrompt([
+    POLICY_VERSION,
+    input.title,
+    input.evidenceSummary,
+    input.baseNarrative,
+  ]);
+  const baseGov = {
+    promptHash,
+    policyVersion: POLICY_VERSION,
+    suggestionOnly: true as const,
+    noAutoSar: true as const,
+  };
+
   const key = process.env.OPENAI_API_KEY?.trim();
   if (!key) {
     return {
@@ -14,6 +47,7 @@ export async function enrichNarrativeWithLlm(input: {
       modelProvider: "playbook",
       modelId: "finpilot-aml-playbook-v1",
       usedLlm: false,
+      ...baseGov,
     };
   }
 
@@ -44,6 +78,7 @@ export async function enrichNarrativeWithLlm(input: {
         modelProvider: "playbook",
         modelId: "finpilot-aml-playbook-v1",
         usedLlm: false,
+        ...baseGov,
       };
     }
     const json = (await res.json()) as {
@@ -56,6 +91,7 @@ export async function enrichNarrativeWithLlm(input: {
         modelProvider: "playbook",
         modelId: "finpilot-aml-playbook-v1",
         usedLlm: false,
+        ...baseGov,
       };
     }
     return {
@@ -63,6 +99,7 @@ export async function enrichNarrativeWithLlm(input: {
       modelProvider: "openai",
       modelId: model,
       usedLlm: true,
+      ...baseGov,
     };
   } catch {
     return {
@@ -70,6 +107,7 @@ export async function enrichNarrativeWithLlm(input: {
       modelProvider: "playbook",
       modelId: "finpilot-aml-playbook-v1",
       usedLlm: false,
+      ...baseGov,
     };
   }
 }

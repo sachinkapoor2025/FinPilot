@@ -1,11 +1,12 @@
 import { Hono } from "hono";
 import { z } from "zod";
-import { roles, users } from "@finpilot/db";
+import { roles, tenants, users } from "@finpilot/db";
 import { and, eq } from "drizzle-orm";
 import { getDb } from "../lib/db.js";
 import { fail, ok } from "../lib/http.js";
 import { hashPassword } from "../lib/crypto.js";
 import { writeAudit } from "../lib/audit.js";
+import { sendInviteEmail } from "../lib/mail.js";
 import {
   assignRole,
   ensureSystemCatalog,
@@ -90,13 +91,28 @@ userRoutes.post("/invite", requireRoles("tenant_admin"), async (c) => {
   await assignRole(db, user.id, role.id);
   const roleKeys = await getUserRoleKeys(db, user.id, auth.tenantId);
 
+  const tenant = await db.query.tenants.findFirst({
+    where: eq(tenants.id, auth.tenantId),
+  });
+  const mail = await sendInviteEmail({
+    to: email,
+    displayName: parsed.data.displayName,
+    tenantSlug: tenant?.slug || auth.tenantId,
+    tempPassword: parsed.data.password,
+  });
+
   await writeAudit({
     tenantId: auth.tenantId,
     actorUserId: auth.sub,
     action: "users.invite",
     resourceType: "user",
     resourceId: user.id,
-    detail: { email, roleKey: parsed.data.roleKey },
+    detail: {
+      email,
+      roleKey: parsed.data.roleKey,
+      emailSent: mail.sent,
+      emailProvider: mail.provider || null,
+    },
   });
 
   return ok(
@@ -107,8 +123,10 @@ userRoutes.post("/invite", requireRoles("tenant_admin"), async (c) => {
       displayName: user.displayName,
       status: user.status,
       roles: roleKeys,
-      notice:
-        "User created. Share tenant slug + email + temporary password out of band. No email SMTP in this release.",
+      emailSent: mail.sent,
+      notice: mail.sent
+        ? `User created and invite emailed via ${mail.provider}.`
+        : "User created. Share tenant slug + email + temporary password out of band (set RESEND_API_KEY + MAIL_FROM to email invites).",
     },
     201,
   );
