@@ -156,13 +156,17 @@ jobs:
           set -euo pipefail
           if [ -n "${{ steps.stack.outputs.migrate_fn }}" ] && [ "${{ steps.stack.outputs.migrate_fn }}" != "None" ]; then
             echo "Running migrations via VPC migrate Lambda (Aurora Serverless)..."
-            aws lambda invoke \
+            META=$(aws lambda invoke \
               --function-name "${{ steps.stack.outputs.migrate_fn }}" \
               --cli-binary-format raw-in-base64-out \
               --payload '{}' \
-              /tmp/migrate-out.json
+              /tmp/migrate-out.json \
+              --query '{StatusCode:StatusCode,FunctionError:FunctionError}' \
+              --output json)
+            echo "$META" | tee /tmp/migrate-meta.json
             cat /tmp/migrate-out.json
-            python3 -c "import json; d=json.load(open('/tmp/migrate-out.json')); assert d.get('ok') is True, d"
+            python3 -c 'import json; meta=json.load(open("/tmp/migrate-meta.json")); d=json.loads(open("/tmp/migrate-out.json").read()); d=json.loads(d) if isinstance(d,str) else d; print("migrate_meta",meta); print("migrate_payload",d); assert not meta.get("FunctionError"), d; assert d.get("ok") is True, d; tables=d.get("tables") or [];
+assert all(t in tables for t in ("scan_targets","scan_runs","findings")), tables'
           elif [ -n "${DATABASE_URL:-}" ]; then
             echo "Running migrations against external DATABASE_URL..."
             npm run db:migrate
