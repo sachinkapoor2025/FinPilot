@@ -38,6 +38,39 @@ Parameters:
     Description: >
       CIDR allowed to reach Aurora:5432. Prefer your office/VPN CIDR.
       0.0.0.0/0 is demo-only; tighten for production. Neon avoids public Aurora.
+  AppLoginUrl:
+    Type: String
+    Default: "https://d39td0s11wesmw.cloudfront.net/app/login/"
+  OidcIssuer:
+    Type: String
+    Default: ""
+    Description: Optional OIDC issuer URL (Entra/Okta/Cognito). Empty disables SSO.
+  OidcClientId:
+    Type: String
+    Default: ""
+  OidcClientSecret:
+    Type: String
+    NoEcho: true
+    Default: ""
+  OidcRedirectUri:
+    Type: String
+    Default: ""
+    Description: API callback, e.g. https://{api}/api/v1/auth/oidc/callback
+  OidcSuccessRedirect:
+    Type: String
+    Default: ""
+  ResendApiKey:
+    Type: String
+    NoEcho: true
+    Default: ""
+  MailFrom:
+    Type: String
+    Default: ""
+  ScimBearerToken:
+    Type: String
+    NoEcho: true
+    Default: ""
+    Description: Bearer token for /scim/v2 provisioning. Empty disables SCIM writes.
 
 Conditions:
   ProvisionDb: !Equals [!Ref ProvisionServerlessDatabase, "true"]
@@ -317,7 +350,7 @@ Resources:
       MemorySize: 128
       Environment:
         Variables:
-          APP_VERSION: "0.5.2"
+          APP_VERSION: "0.5.3"
       Code:
         ZipFile: |
           exports.handler = async () => ({
@@ -329,7 +362,7 @@ Resources:
             body: JSON.stringify({
               ok: true,
               service: "finpilot-api",
-              version: process.env.APP_VERSION || "0.5.2",
+              version: process.env.APP_VERSION || "0.5.3",
               ts: new Date().toISOString(),
             }),
           });
@@ -346,11 +379,20 @@ Resources:
       # Outside VPC on purpose: URL scanners need internet egress without a NAT Gateway bill.
       Environment:
         Variables:
-          APP_VERSION: "0.5.2"
+          APP_VERSION: "0.5.3"
           JWT_SECRET: !Ref JwtSecret
           CORS_ORIGIN: !Ref CorsOrigin
           DOCS_BUCKET: !Ref DocsBucket
           DATA_DIR: /var/task/data
+          APP_LOGIN_URL: !Ref AppLoginUrl
+          OIDC_ISSUER: !Ref OidcIssuer
+          OIDC_CLIENT_ID: !Ref OidcClientId
+          OIDC_CLIENT_SECRET: !Ref OidcClientSecret
+          OIDC_REDIRECT_URI: !Ref OidcRedirectUri
+          OIDC_SUCCESS_REDIRECT: !Ref OidcSuccessRedirect
+          RESEND_API_KEY: !Ref ResendApiKey
+          MAIL_FROM: !Ref MailFrom
+          SCIM_BEARER_TOKEN: !Ref ScimBearerToken
           DATABASE_URL: !If
             - UseExternalDb
             - !Ref DatabaseUrl
@@ -387,7 +429,7 @@ Resources:
             body: JSON.stringify({
               ok: true,
               service: "finpilot-api",
-              version: process.env.APP_VERSION || "0.5.2",
+              version: process.env.APP_VERSION || "0.5.3",
               ts: new Date().toISOString(),
               note: "Awaiting CI artifact upload",
             }),

@@ -15,6 +15,12 @@ import { findingRoutes } from "./routes/findings.js";
 import { userRoutes } from "./routes/users.js";
 import { exportRoutes } from "./routes/exports.js";
 import { auditRoutes } from "./routes/audit.js";
+import { creditRoutes, claimsRoutes } from "./routes/investigation-pack.js";
+import { scimRoutes } from "./routes/scim.js";
+import { ingestRoutes } from "./routes/ingest.js";
+import { aiGovernanceRoutes } from "./routes/ai-governance.js";
+import { complianceRoutes } from "./routes/compliance.js";
+import { playbookRoutes } from "./routes/playbooks.js";
 
 export function createApp() {
   const app = new Hono();
@@ -23,7 +29,7 @@ export function createApp() {
     "*",
     cors({
       origin: env.corsOrigin === "*" ? "*" : env.corsOrigin.split(","),
-      allowHeaders: ["Content-Type", "Authorization"],
+      allowHeaders: ["Content-Type", "Authorization", "X-FinPilot-Tenant"],
       allowMethods: ["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
     }),
   );
@@ -52,6 +58,13 @@ export function createApp() {
   app.route("/api/v1/users", userRoutes);
   app.route("/api/v1/exports", exportRoutes);
   app.route("/api/v1/audit", auditRoutes);
+  app.route("/api/v1/credit", creditRoutes);
+  app.route("/api/v1/claims", claimsRoutes);
+  app.route("/api/v1/ingest", ingestRoutes);
+  app.route("/api/v1/ai-governance", aiGovernanceRoutes);
+  app.route("/api/v1/compliance", complianceRoutes);
+  app.route("/api/v1/playbooks", playbookRoutes);
+  app.route("/scim/v2", scimRoutes);
 
   app.notFound((c) =>
     c.json({ error: { code: "not_found", message: "Route not found" } }, 404),

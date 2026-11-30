@@ -19,6 +19,10 @@ export default function IntegrationsPage() {
   const [items, setItems] = useState<Integration[]>([]);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [csv, setCsv] = useState(
+    "title,customer_ref,severity,summary,source\nRapid cash structuring,CUST-1,high,Sample alert,tm_export",
+  );
+  const [pack, setPack] = useState("aml_kyc");
 
   async function refresh() {
     const [c, i] = await Promise.all([
@@ -61,17 +65,68 @@ export default function IntegrationsPage() {
     await refresh();
   }
 
+  async function ingestCsv() {
+    setError(null);
+    const res = await api<{ created: number; notice?: string }>(
+      `/api/v1/ingest/alerts?pack=${encodeURIComponent(pack)}`,
+      {
+        method: "POST",
+        headers: { "content-type": "text/csv" },
+        body: csv,
+      },
+    );
+    if (res.error) {
+      setError(res.error.message);
+      return;
+    }
+    setMessage(res.data?.notice || `Ingested ${res.data?.created || 0} alerts`);
+  }
+
   return (
     <div>
       <h1 className="text-3xl" style={{ fontFamily: "var(--font-display)" }}>
         Integrations
       </h1>
       <p className="mt-2 text-[color:var(--muted)]">
-        Connector framework with honest status. Live sync requires credentials and implemented
-        connectors — never shown as connected prematurely.
+        Connector framework with honest status. Use CSV/JSON alert ingest until live TM credentials
+        arrive — never shown as connected prematurely.
       </p>
       {error && <p className="mt-4 text-sm text-red-300">{error}</p>}
       {message && <p className="mt-4 text-sm" style={{ color: "var(--accent)" }}>{message}</p>}
+
+      <section
+        className="mt-8 rounded-xl border p-4"
+        style={{ borderColor: "var(--line)", background: "rgba(12,26,46,0.45)" }}
+      >
+        <h2 className="text-lg font-semibold">Alert ingest (CSV bridge)</h2>
+        <p className="mt-1 text-sm text-[color:var(--muted)]">
+          Headers: title, customer_ref, severity, summary, source → investigation cases.
+        </p>
+        <select
+          className="mt-3 rounded-md border bg-transparent px-3 py-2 text-sm"
+          style={{ borderColor: "var(--line)" }}
+          value={pack}
+          onChange={(e) => setPack(e.target.value)}
+        >
+          <option value="aml_kyc">AML/KYC</option>
+          <option value="credit">Credit</option>
+          <option value="claims">Claims</option>
+        </select>
+        <textarea
+          className="mt-3 min-h-[8rem] w-full rounded-md border bg-transparent px-3 py-2 font-mono text-xs"
+          style={{ borderColor: "var(--line)" }}
+          value={csv}
+          onChange={(e) => setCsv(e.target.value)}
+        />
+        <button
+          type="button"
+          className="mt-3 rounded-md px-4 py-2 text-sm font-medium"
+          style={{ background: "var(--accent)", color: "#04212a" }}
+          onClick={ingestCsv}
+        >
+          Ingest CSV alerts
+        </button>
+      </section>
 
       <h2 className="mt-8 text-lg font-semibold">Catalog</h2>
       <div className="mt-3 grid gap-2 sm:grid-cols-2">

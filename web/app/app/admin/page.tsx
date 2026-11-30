@@ -156,9 +156,15 @@ export default function AdminPage() {
             <dd className="mt-1 font-medium">{mfaEnabled ? "Enabled" : "Off"}</dd>
           </div>
         </dl>
-        <p className="mt-4 text-sm">
+        <p className="mt-4 flex flex-wrap gap-4 text-sm">
           <Link href="/app/capabilities/" style={{ color: "var(--accent)" }}>
             Capability registry →
+          </Link>
+          <Link href="/app/compliance/" style={{ color: "var(--accent)" }}>
+            SOC 2 questionnaire pack →
+          </Link>
+          <Link href="/app/ai-governance/" style={{ color: "var(--accent)" }}>
+            AI governance inventory →
           </Link>
         </p>
       </div>

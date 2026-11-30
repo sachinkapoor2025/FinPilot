@@ -110,7 +110,16 @@ jobs:
               DatabaseUrl="$DATABASE_URL_VALUE" \
               ProvisionServerlessDatabase="$PROVISION_DB" \
               CorsOrigin="*" \
-              DbAllowedCidr="${{ vars.DB_ALLOWED_CIDR || '0.0.0.0/0' }}"
+              DbAllowedCidr="${{ vars.DB_ALLOWED_CIDR || '0.0.0.0/0' }}" \
+              AppLoginUrl="${{ vars.APP_LOGIN_URL || 'https://d39td0s11wesmw.cloudfront.net/app/login/' }}" \
+              OidcIssuer="${{ secrets.OIDC_ISSUER }}" \
+              OidcClientId="${{ secrets.OIDC_CLIENT_ID }}" \
+              OidcClientSecret="${{ secrets.OIDC_CLIENT_SECRET }}" \
+              OidcRedirectUri="${{ secrets.OIDC_REDIRECT_URI }}" \
+              OidcSuccessRedirect="${{ secrets.OIDC_SUCCESS_REDIRECT }}" \
+              ResendApiKey="${{ secrets.RESEND_API_KEY }}" \
+              MailFrom="${{ secrets.MAIL_FROM }}" \
+              ScimBearerToken="${{ secrets.SCIM_BEARER_TOKEN }}"
 
           BUCKET=$(aws cloudformation describe-stacks --stack-name "$STACK_NAME" --query "Stacks[0].Outputs[?OutputKey=='SiteBucketName'].OutputValue" --output text)
           ARTIFACT_BUCKET=$(aws cloudformation describe-stacks --stack-name "$STACK_NAME" --query "Stacks[0].Outputs[?OutputKey=='ArtifactBucketName'].OutputValue" --output text)

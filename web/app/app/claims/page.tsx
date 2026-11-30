@@ -1,13 +1,16 @@
 "use client";
 
-import { FindingsModulePage } from "@/components/FindingsModulePage";
+import { PackWorkbench } from "@/components/PackWorkbench";
 
 export default function ClaimsPage() {
   return (
-    <FindingsModulePage
+    <PackWorkbench
       title="Insurance Claims"
-      module="claims"
-      blurb="Claims portal surface assessment signals. No AI claim denial."
+      blurb="Governed claims investigation assist. AI never settles or denies a claim — dual-control required."
+      apiBase="/api/v1/claims"
+      detailBase="/app/claims/detail"
+      findingsModule="claims"
+      findingsBlurb="Scan-fed findings for claims portals. Not an FNOL/settlement system."
     />
   );
 }

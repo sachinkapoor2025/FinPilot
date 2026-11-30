@@ -1,0 +1,103 @@
+{
+  "version": "finpilot-soc2-q-v1",
+  "title": "FinPilot SOC 2 readiness questionnaire (self-assessment)",
+  "notice": "Internal readiness aid — not an audit opinion or certification.",
+  "sections": [
+    {
+      "id": "CC1",
+      "name": "Control environment",
+      "items": [
+        {
+          "id": "CC1.1",
+          "question": "Are roles and responsibilities documented for production access?",
+          "finpilotEvidence": "RBAC role catalog + tenant_admin / auditor roles; SCIM optional",
+          "status": "partial"
+        },
+        {
+          "id": "CC1.2",
+          "question": "Is MFA available for administrative users?",
+          "finpilotEvidence": "TOTP MFA enroll/confirm in Administration",
+          "status": "implemented"
+        }
+      ]
+    },
+    {
+      "id": "CC6",
+      "name": "Logical access",
+      "items": [
+        {
+          "id": "CC6.1",
+          "question": "Is tenant data isolation enforced server-side?",
+          "finpilotEvidence": "JWT tenantId on all case/app queries; cross-tenant tests",
+          "status": "implemented"
+        },
+        {
+          "id": "CC6.2",
+          "question": "Is SSO available for workforce identity?",
+          "finpilotEvidence": "OIDC start/callback when OIDC_* env configured",
+          "status": "configured_when_env_set"
+        },
+        {
+          "id": "CC6.3",
+          "question": "Can user provisioning be automated?",
+          "finpilotEvidence": "SCIM 2.0 Users API with SCIM_BEARER_TOKEN",
+          "status": "implemented"
+        }
+      ]
+    },
+    {
+      "id": "CC7",
+      "name": "System operations",
+      "items": [
+        {
+          "id": "CC7.1",
+          "question": "Are security/ops events auditable?",
+          "finpilotEvidence": "audit_logs + /api/v1/audit/export (JSON/CSV/HTML)",
+          "status": "implemented"
+        },
+        {
+          "id": "CC7.2",
+          "question": "Is infrastructure change managed?",
+          "finpilotEvidence": "GitHub Actions + CloudFormation deploy; no manual EC2",
+          "status": "implemented"
+        }
+      ]
+    },
+    {
+      "id": "CC8",
+      "name": "Change management",
+      "items": [
+        {
+          "id": "CC8.1",
+          "question": "Are releases versioned and attributable?",
+          "finpilotEvidence": "APP_VERSION on /health; git SHA via Actions",
+          "status": "implemented"
+        }
+      ]
+    },
+    {
+      "id": "AI",
+      "name": "AI / model governance (customer trust)",
+      "items": [
+        {
+          "id": "AI.1",
+          "question": "Are AI outputs labelled non-binding?",
+          "finpilotEvidence": "suggestionOnly + noAutoSar governance metadata on assists",
+          "status": "implemented"
+        },
+        {
+          "id": "AI.2",
+          "question": "Is model inventory maintained?",
+          "finpilotEvidence": "/api/v1/ai-governance/inventory",
+          "status": "implemented"
+        },
+        {
+          "id": "AI.3",
+          "question": "Is dual-control enforced for high-risk actions?",
+          "finpilotEvidence": "Approvals SoD — requester cannot self-approve",
+          "status": "implemented"
+        }
+      ]
+    }
+  ]
+}

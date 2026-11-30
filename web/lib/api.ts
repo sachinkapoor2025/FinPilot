@@ -41,7 +41,9 @@ export async function api<T>(
 ): Promise<{ data?: T; error?: { code: string; message: string } }> {
   const session = getSession();
   const headers = new Headers(init.headers || {});
-  headers.set("content-type", "application/json");
+  if (!headers.has("content-type") && init.body) {
+    headers.set("content-type", "application/json");
+  }
   if (session?.token) headers.set("authorization", `Bearer ${session.token}`);
 
   const res = await fetch(`${API_BASE}${path}`, { ...init, headers });

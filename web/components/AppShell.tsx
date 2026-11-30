@@ -21,6 +21,7 @@ const nav = [
   { href: "/app/claims/", label: "Insurance Claims" },
   { href: "/app/problems/", label: "Problem library" },
   { href: "/app/capabilities/", label: "Capability registry" },
+  { href: "/app/compliance/", label: "SOC 2 pack" },
   { href: "/app/integrations/", label: "Integrations" },
   { href: "/app/admin/", label: "Administration" },
 ];

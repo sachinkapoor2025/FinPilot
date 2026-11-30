@@ -18,6 +18,7 @@ const CATALOG = [
   { key: "crowdstrike", name: "CrowdStrike", category: "security", provider: "crowdstrike" },
   { key: "tenable", name: "Tenable", category: "security", provider: "tenable" },
   { key: "screening", name: "Sanctions/PEP screening API", category: "financial_crime", provider: "customer" },
+  { key: "csv_alert_ingest", name: "CSV / JSON alert ingest", category: "financial_crime", provider: "finpilot" },
 ] as const;
 
 const upsertSchema = z.object({
