@@ -221,11 +221,11 @@ export default function AiGovPage() {
         {notice && <p className="mt-3 text-sm text-teal-200">{notice}</p>}
 
         <div className="mt-6 flex flex-wrap gap-2">
+          <button type="button" className="rounded-md border px-3 py-2 text-sm" style={{ borderColor: "var(--line)" }} onClick={() => downloadEvidence("html")}>
+            Export board report (charts + 100 controls)
+          </button>
           <button type="button" className="rounded-md border px-3 py-2 text-sm" style={{ borderColor: "var(--line)" }} onClick={() => downloadEvidence("json")}>
             Export evidence JSON
-          </button>
-          <button type="button" className="rounded-md border px-3 py-2 text-sm" style={{ borderColor: "var(--line)" }} onClick={() => downloadEvidence("html")}>
-            Export evidence PDF/print
           </button>
           <button type="button" className="rounded-md border px-3 py-2 text-sm" style={{ borderColor: "var(--line)" }} onClick={seedDefaults}>
             Seed Finance use cases

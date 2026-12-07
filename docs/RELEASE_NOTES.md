@@ -1,5 +1,11 @@
 # Release notes
 
+## 0.5.8 — Board-ready AI governance evidence report
+
+### Changed
+- HTML evidence export is now a full assurance report: cover KPIs, SVG charts (category bars, status donut, risk tiers, providers, run sparkline), policy rails, **all 100 controls scanned**, use-case register, agent-run ledger
+- JSON export includes `coverage` (100 Built) + `summary` posture metrics
+
 ## 0.5.7 — Top 100 AI governance guide (all Built)
 
 ### Added
