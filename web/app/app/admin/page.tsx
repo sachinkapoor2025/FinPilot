@@ -13,6 +13,11 @@ type UserRow = {
   roles: string[];
 };
 
+type Entitlements = {
+  suites: { finance: boolean; ai_governance: boolean };
+  packs: { aml_kyc: boolean; credit: boolean; claims: boolean; scans: boolean };
+};
+
 export default function AdminPage() {
   const [email, setEmail] = useState<string | null>(null);
   const [stats, setStats] = useState<{ runs: number; openFindings: number } | null>(null);
@@ -23,12 +28,33 @@ export default function AdminPage() {
   const [mfaEnabled, setMfaEnabled] = useState(false);
   const [enroll, setEnroll] = useState<{ secret: string; otpauthUrl: string } | null>(null);
   const [totp, setTotp] = useState("");
+  const [ent, setEnt] = useState<Entitlements | null>(null);
   const [invite, setInvite] = useState({
     email: "",
     displayName: "",
     password: "",
     roleKey: "compliance_officer",
   });
+
+  async function loadEntitlements() {
+    const res = await api<Entitlements>("/api/v1/tenants/me/entitlements");
+    if (res.data?.suites && res.data?.packs) setEnt(res.data);
+  }
+
+  async function saveEntitlements(next: Entitlements) {
+    setError(null);
+    setNotice(null);
+    const res = await api<Entitlements>("/api/v1/tenants/me/entitlements", {
+      method: "PATCH",
+      body: JSON.stringify(next),
+    });
+    if (res.error) {
+      setError(res.error.message);
+      return;
+    }
+    if (res.data?.suites) setEnt(res.data);
+    setNotice("Product suites updated. Refresh navigation if needed.");
+  }
 
   async function loadUsers() {
     const res = await api<{
@@ -52,6 +78,7 @@ export default function AdminPage() {
       if (res.data?.user?.mfaEnabled) setMfaEnabled(true);
     });
     loadUsers();
+    loadEntitlements();
   }, []);
 
   async function createUser() {
@@ -168,6 +195,75 @@ export default function AdminPage() {
           </Link>
         </p>
       </div>
+
+      {ent && (
+        <section
+          className="rounded-xl border p-4"
+          style={{ borderColor: "var(--line)", background: "rgba(12,26,46,0.45)" }}
+        >
+          <h2 className="text-lg font-semibold">Product suites (SKU toggles)</h2>
+          <p className="mt-1 text-sm text-[color:var(--muted)]">
+            Enable Finance Workbench, AI Governance, or both. Packs under Finance can be toggled
+            independently. Platform (auth, audit, admin) stays on.
+          </p>
+          <div className="mt-4 grid gap-3 sm:grid-cols-2 text-sm">
+            {(
+              [
+                ["finance", "Finance Workbench"],
+                ["ai_governance", "AI Governance"],
+              ] as const
+            ).map(([key, label]) => (
+              <label
+                key={key}
+                className="flex items-center gap-2 rounded-md border px-3 py-2"
+                style={{ borderColor: "var(--line)" }}
+              >
+                <input
+                  type="checkbox"
+                  checked={ent.suites[key]}
+                  onChange={(e) =>
+                    saveEntitlements({
+                      ...ent,
+                      suites: { ...ent.suites, [key]: e.target.checked },
+                    })
+                  }
+                />
+                {label}
+              </label>
+            ))}
+          </div>
+          {ent.suites.finance && (
+            <div className="mt-4 grid gap-2 sm:grid-cols-2 text-sm">
+              {(
+                [
+                  ["aml_kyc", "AML/KYC pack"],
+                  ["credit", "Credit pack"],
+                  ["claims", "Claims pack"],
+                  ["scans", "URL scans pack"],
+                ] as const
+              ).map(([key, label]) => (
+                <label
+                  key={key}
+                  className="flex items-center gap-2 rounded-md border px-3 py-2"
+                  style={{ borderColor: "var(--line)" }}
+                >
+                  <input
+                    type="checkbox"
+                    checked={ent.packs[key]}
+                    onChange={(e) =>
+                      saveEntitlements({
+                        ...ent,
+                        packs: { ...ent.packs, [key]: e.target.checked },
+                      })
+                    }
+                  />
+                  {label}
+                </label>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
 
       <section
         className="rounded-xl border p-4"
@@ -312,11 +408,13 @@ export default function AdminPage() {
         </ul>
       </section>
 
-      <FindingsModulePage
-        title="Admin findings feed"
-        module="admin"
-        blurb="Inventory-style findings emitted by scan runs for admin metrics."
-      />
+      {ent?.suites.finance && ent?.packs.scans && (
+        <FindingsModulePage
+          title="Admin findings feed"
+          module="admin"
+          blurb="Inventory-style findings emitted by scan runs for admin metrics."
+        />
+      )}
     </div>
   );
 }

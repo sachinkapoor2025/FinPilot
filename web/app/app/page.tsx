@@ -17,8 +17,11 @@ function drillHref(source?: string): string | null {
   if (!source) return null;
   if (source.startsWith("/api/v1/applications")) return "/app/applications/";
   if (source.startsWith("/api/v1/aml")) return "/app/aml/";
+  if (source.startsWith("/api/v1/credit")) return "/app/credit/";
+  if (source.startsWith("/api/v1/claims")) return "/app/claims/";
   if (source.startsWith("/api/v1/approvals")) return "/app/approvals/";
   if (source.startsWith("/api/v1/scans")) return "/app/scans/";
+  if (source.startsWith("/api/v1/ai-governance")) return "/app/ai-governance/";
   if (source.includes("module=cyber")) return "/app/security/";
   if (source.includes("module=risk")) return "/app/risk/";
   if (source.startsWith("/api/v1/findings")) return "/app/scans/";
@@ -45,8 +48,8 @@ export default function OverviewPage() {
         Executive overview
       </h1>
       <p className="mt-2 text-[color:var(--muted)]">
-        KPIs come from live APIs and serverless URL scans. Paste an app URL in Scans to populate
-        Risk, Cyber, Cloud, and other modules.
+        KPIs reflect enabled suites for this tenant (Finance Workbench and/or AI Governance).
+        Toggle suites under Administration.
       </p>
       {error && <p className="mt-4 text-sm text-red-300">{error}</p>}
       <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
