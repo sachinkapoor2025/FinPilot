@@ -29,6 +29,16 @@ const patchSchema = createSchema.partial().omit({ key: true }).extend({
   status: z
     .enum(["draft", "pending_approval", "approved", "paused", "killed"])
     .optional(),
+  annexIiiCategory: z.string().max(120).optional().nullable(),
+  dpiaStatus: z
+    .enum(["not_started", "in_progress", "completed", "waived"])
+    .optional(),
+  residencyRegion: z.string().max(64).optional(),
+  allowedProviders: z.array(z.string()).optional(),
+  disclosureRequired: z.boolean().optional(),
+  raci: z.record(z.string(), z.string()).optional(),
+  retentionDays: z.number().int().min(30).max(3650).optional(),
+  monthlyTokenBudget: z.number().int().min(1000).optional(),
 });
 
 export const aiUseCaseRoutes = new Hono<{ Variables: AuthVariables }>();
@@ -89,6 +99,24 @@ aiUseCaseRoutes.post(
         ownerUserId: auth.sub,
         status: "draft",
         modelRefs: [],
+        annexIiiCategory:
+          def.key === "credit_memo"
+            ? "access_to_essential_services_credit"
+            : def.key === "aml_investigation"
+              ? "law_enforcement_assist"
+              : "essential_services_claims",
+        dpiaStatus: "not_started",
+        residencyRegion: process.env.AWS_REGION || "ap-south-1",
+        allowedProviders: ["playbook", "openai"],
+        disclosureRequired: true,
+        raci: {
+          accountable: auth.sub,
+          responsible: auth.sub,
+          consulted: "compliance_officer",
+          informed: "auditor",
+        },
+        retentionDays: 365,
+        monthlyTokenBudget: 500000,
       });
       created.push(def.key);
     }

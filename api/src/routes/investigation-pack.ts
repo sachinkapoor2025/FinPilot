@@ -14,9 +14,10 @@ import { requireAuth, type AuthVariables } from "../middleware/auth.js";
 import { packDisclaimer, runPackAssist } from "../services/pack-assist.js";
 import { enrichNarrativeWithLlm } from "../services/llm-gateway.js";
 import {
-  gateAssistUseCase,
+  finalizeAssistPipeline,
   governanceStamp,
-} from "../services/ai-use-case-gate.js";
+  prepareAssistPipeline,
+} from "../services/ai-assist-pipeline.js";
 
 const createSchema = z.object({
   title: z.string().min(3).max(300),
@@ -251,17 +252,24 @@ export function createInvestigationPackRoutes(opts: {
     });
     if (!existing) return fail(c, 404, "not_found", "Case not found");
 
-    const useGate = await gateAssistUseCase(auth.tenantId, opts.pack);
-    if (!useGate.allowed) {
-      return fail(c, 403, useGate.code, useGate.reason);
-    }
-
     const evidence = await db
       .select()
       .from(caseEvidence)
       .where(
         and(eq(caseEvidence.caseId, existing.id), eq(caseEvidence.tenantId, auth.tenantId)),
       );
+
+    const pipeline = await prepareAssistPipeline({
+      tenantId: auth.tenantId,
+      packOrKey: opts.pack,
+      title: existing.title,
+      evidenceTexts: evidence.map((e) => `${e.label}: ${e.content || ""}`),
+      preferredProvider: process.env.OPENAI_API_KEY?.trim() ? "openai" : "playbook",
+    });
+    if (!pipeline.ok) {
+      return fail(c, 403, pipeline.code, pipeline.reason);
+    }
+    const useGate = pipeline.gate;
 
     const assist = runPackAssist(opts.pack, {
       title: existing.title,
@@ -277,9 +285,7 @@ export function createInvestigationPackRoutes(opts: {
     const llm = await enrichNarrativeWithLlm({
       baseNarrative: assist.narrativeDraft,
       title: existing.title,
-      evidenceSummary: evidence
-        .map((e) => `${e.label}: ${e.content || ""}`)
-        .join("\n"),
+      evidenceSummary: pipeline.evidenceSummary,
     });
     assist.narrativeDraft = llm.narrative;
     assist.modelProvider = llm.modelProvider;
@@ -313,10 +319,21 @@ export function createInvestigationPackRoutes(opts: {
       })
       .returning();
 
+    const finalized = await finalizeAssistPipeline({
+      tenantId: auth.tenantId,
+      useCase: pipeline.useCase,
+      agentRunId: run.id,
+      narrative: assist.narrativeDraft,
+      provider: llm.modelProvider,
+      modelId: llm.modelId,
+      evidenceEntityIds: evidence.map((e) => e.id),
+      tokens: pipeline.estimatedTokens,
+    });
+
     const [updated] = await db
       .update(investigationCases)
       .set({
-        narrativeDraft: assist.narrativeDraft,
+        narrativeDraft: `${assist.narrativeDraft}\n\n_${finalized.disclosure}_`,
         status: existing.status === "open" ? "investigating" : existing.status,
         updatedAt: new Date(),
       })
@@ -347,6 +364,10 @@ export function createInvestigationPackRoutes(opts: {
           suggestionOnly: true,
           usedLlm: llm.usedLlm,
           ...governanceStamp(useGate),
+          ...finalized.governanceExtras,
+          hallucination: finalized.hallucination,
+          disclosure: finalized.disclosure,
+          piiRedactions: pipeline.piiFindings,
         },
       },
     });

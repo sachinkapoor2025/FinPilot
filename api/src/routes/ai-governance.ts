@@ -8,10 +8,12 @@ import { writeAudit } from "../lib/audit.js";
 import { requireAuth, requireRoles, type AuthVariables } from "../middleware/auth.js";
 import { oidcConfigured } from "../lib/oidc.js";
 import { aiUseCaseRoutes } from "./ai-use-cases.js";
+import { aiGovCompleteRoutes } from "./ai-gov-complete.js";
 
 export const aiGovernanceRoutes = new Hono<{ Variables: AuthVariables }>();
 aiGovernanceRoutes.use("*", requireAuth);
 aiGovernanceRoutes.route("/", aiUseCaseRoutes);
+aiGovernanceRoutes.route("/", aiGovCompleteRoutes);
 
 const DEFAULT_POLICY = {
   policyVersion: "finpilot-ai-gov-v1",

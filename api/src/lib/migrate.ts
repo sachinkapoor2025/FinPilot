@@ -65,11 +65,10 @@ async function repairScanTables(
   }
 }
 
-async function repairAiUseCasesTable(
+async function applyIdempotentSqlFile(
   client: postgres.Sql,
-  migrationsFolder: string,
+  sqlPath: string,
 ): Promise<void> {
-  const sqlPath = path.join(migrationsFolder, "0005_ai_use_cases.sql");
   if (!existsSync(sqlPath)) return;
   const raw = readFileSync(sqlPath, "utf8");
   const statements = raw
@@ -84,7 +83,7 @@ async function repairAiUseCasesTable(
     );
 
   for (const statement of statements) {
-    if (/ADD CONSTRAINT/i.test(statement)) {
+    if (/ADD CONSTRAINT/i.test(statement) || /^DO \$\$/i.test(statement)) {
       await client.unsafe(statement).catch((err: { code?: string }) => {
         if (err?.code !== "42710") throw err;
       });
@@ -94,6 +93,26 @@ async function repairAiUseCasesTable(
       if (err?.code !== "42P07" && err?.code !== "42710") throw err;
     });
   }
+}
+
+async function repairAiUseCasesTable(
+  client: postgres.Sql,
+  migrationsFolder: string,
+): Promise<void> {
+  await applyIdempotentSqlFile(
+    client,
+    path.join(migrationsFolder, "0005_ai_use_cases.sql"),
+  );
+}
+
+async function repairAiGovComplete(
+  client: postgres.Sql,
+  migrationsFolder: string,
+): Promise<void> {
+  await applyIdempotentSqlFile(
+    client,
+    path.join(migrationsFolder, "0006_ai_gov_complete.sql"),
+  );
 }
 
 /**
@@ -147,6 +166,7 @@ export async function runMigrations(databaseUrl = env.databaseUrl): Promise<{
 
     // Ensure AI use-case register exists even if journal drifted
     await repairAiUseCasesTable(client, migrationsFolder);
+    await repairAiGovComplete(client, migrationsFolder);
 
     return { ok: true, migrationsFolder, tables, repaired };
   } finally {

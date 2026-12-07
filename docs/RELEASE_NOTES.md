@@ -1,5 +1,13 @@
 # Release notes
 
+## 0.5.6 — AI governance complete (all 25 controls)
+
+### Added
+- Migration `0006`: shadow tools, vendors, datasets, lineage, drift, fairness, model versions, incidents, control mappings, RAG ACL, security checks
+- Use-case fields: Annex III, DPIA, residency, provider allowlist, RACI, retention, token budgets
+- Assist pipeline: PII redaction, prompt-injection block, residency/provider/budget gates, lineage, disclosure, hallucination flags
+- APIs + UI for coverage matrix and all control modules under `/api/v1/ai-governance/*`
+
 ## 0.5.5 — AI use-case register + kill switch
 
 ### Added

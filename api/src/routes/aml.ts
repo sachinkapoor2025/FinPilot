@@ -14,9 +14,10 @@ import { requireAuth, type AuthVariables } from "../middleware/auth.js";
 import { AML_DISCLAIMER, runAmlInvestigationAssist } from "../services/aml-assist.js";
 import { enrichNarrativeWithLlm } from "../services/llm-gateway.js";
 import {
-  gateAssistUseCase,
+  finalizeAssistPipeline,
   governanceStamp,
-} from "../services/ai-use-case-gate.js";
+  prepareAssistPipeline,
+} from "../services/ai-assist-pipeline.js";
 
 const createSchema = z.object({
   title: z.string().min(3).max(300),
@@ -288,11 +289,6 @@ amlRoutes.post("/cases/:id/assist", async (c) => {
   });
   if (!existing) return fail(c, 404, "not_found", "Case not found");
 
-  const useGate = await gateAssistUseCase(auth.tenantId, "aml_kyc");
-  if (!useGate.allowed) {
-    return fail(c, 403, useGate.code, useGate.reason);
-  }
-
   const evidence = await db
     .select()
     .from(caseEvidence)
@@ -302,6 +298,20 @@ amlRoutes.post("/cases/:id/assist", async (c) => {
         eq(caseEvidence.tenantId, auth.tenantId),
       ),
     );
+
+  const pipeline = await prepareAssistPipeline({
+    tenantId: auth.tenantId,
+    packOrKey: "aml_kyc",
+    title: existing.title,
+    evidenceTexts: evidence.map(
+      (e) => `${e.label}: ${e.content || ""} [${e.citation || ""}]`,
+    ),
+    preferredProvider: process.env.OPENAI_API_KEY?.trim() ? "openai" : "playbook",
+  });
+  if (!pipeline.ok) {
+    return fail(c, 403, pipeline.code, pipeline.reason);
+  }
+  const useGate = pipeline.gate;
 
   const assist = runAmlInvestigationAssist({
     title: existing.title,
@@ -317,9 +327,7 @@ amlRoutes.post("/cases/:id/assist", async (c) => {
   const llm = await enrichNarrativeWithLlm({
     baseNarrative: assist.narrativeDraft,
     title: existing.title,
-    evidenceSummary: evidence
-      .map((e) => `${e.label}: ${e.content || ""} [${e.citation || ""}]`)
-      .join("\n"),
+    evidenceSummary: pipeline.evidenceSummary,
   });
   assist.narrativeDraft = llm.narrative;
   assist.modelProvider = llm.modelProvider;
@@ -329,6 +337,14 @@ amlRoutes.post("/cases/:id/assist", async (c) => {
     detail: llm.usedLlm
       ? `Enriched with ${llm.modelProvider}/${llm.modelId}`
       : "LLM gateway skipped (no OPENAI_API_KEY) — playbook output retained",
+    at: new Date().toISOString(),
+  });
+  assist.steps.push({
+    name: "pii_redaction",
+    detail:
+      pipeline.piiFindings.length > 0
+        ? `Redacted ${pipeline.piiFindings.map((f) => f.kind).join(", ")}`
+        : "No PII patterns detected",
     at: new Date().toISOString(),
   });
 
@@ -371,13 +387,24 @@ amlRoutes.post("/cases/:id/assist", async (c) => {
     })
     .returning();
 
+  const finalized = await finalizeAssistPipeline({
+    tenantId: auth.tenantId,
+    useCase: pipeline.useCase,
+    agentRunId: run.id,
+    narrative: assist.narrativeDraft,
+    provider: llm.modelProvider,
+    modelId: llm.modelId,
+    evidenceEntityIds: evidence.map((e) => e.id),
+    tokens: pipeline.estimatedTokens,
+  });
+
   const priorHypotheses = Array.isArray(existing.hypotheses)
     ? existing.hypotheses
     : [];
   const [updated] = await db
     .update(investigationCases)
     .set({
-      narrativeDraft: assist.narrativeDraft,
+      narrativeDraft: `${assist.narrativeDraft}\n\n_${finalized.disclosure}_`,
       hypotheses: [
         ...priorHypotheses,
         ...assist.hypotheses.map((h) => ({ ...h, runId: run.id })),
@@ -430,6 +457,10 @@ amlRoutes.post("/cases/:id/assist", async (c) => {
         modelId: llm.modelId,
         usedLlm: llm.usedLlm,
         ...governanceStamp(useGate),
+        ...finalized.governanceExtras,
+        hallucination: finalized.hallucination,
+        disclosure: finalized.disclosure,
+        piiRedactions: pipeline.piiFindings,
       },
     },
   });
