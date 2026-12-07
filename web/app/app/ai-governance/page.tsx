@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from "react";
 import { API_BASE, api, getSession, openExport } from "@/lib/api";
-import { FindingsModulePage } from "@/components/FindingsModulePage";
 
 type Inventory = {
   models: Array<{
@@ -14,10 +13,26 @@ type Inventory = {
     useCases?: string[];
   }>;
   useCases?: Array<{ id: string; name: string; binding: boolean; dualControl: boolean }>;
+  register?: UseCaseRow[];
   policy?: Record<string, unknown>;
   controls: Record<string, boolean>;
   usage: { agentRuns: number; recent: Array<Record<string, unknown>> };
   notice?: string;
+};
+
+type UseCaseRow = {
+  id: string;
+  key: string;
+  name: string;
+  description: string | null;
+  riskTier: string;
+  status: string;
+  humanOversight: string;
+  decisionBinding: boolean;
+  killReason: string | null;
+  killSwitchAt: string | null;
+  ownerUserId: string | null;
+  updatedAt: string;
 };
 
 type RunRow = {
@@ -32,21 +47,41 @@ type RunRow = {
 
 export default function AiGovPage() {
   const [data, setData] = useState<Inventory | null>(null);
+  const [register, setRegister] = useState<UseCaseRow[]>([]);
+  const [summary, setSummary] = useState({ total: 0, approved: 0, killed: 0, high: 0 });
   const [runs, setRuns] = useState<RunRow[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [killReason, setKillReason] = useState<Record<string, string>>({});
+  const [creating, setCreating] = useState(false);
+  const [form, setForm] = useState({
+    key: "",
+    name: "",
+    riskTier: "limited",
+    description: "",
+  });
 
   async function load() {
-    const [inv, runRes] = await Promise.all([
+    const [inv, runRes, reg] = await Promise.all([
       api<Inventory>("/api/v1/ai-governance/inventory"),
       api<{ items: RunRow[] }>("/api/v1/ai-governance/runs?pageSize=30"),
+      api<{
+        items: UseCaseRow[];
+        summary: { total: number; approved: number; killed: number; high: number };
+      }>("/api/v1/ai-governance/use-cases"),
     ]);
     if (inv.error) {
       setError(inv.error.message);
       return;
     }
+    if (reg.error) {
+      setError(reg.error.message);
+      return;
+    }
     setError(null);
     setData(inv.data || null);
+    setRegister(reg.data?.items || inv.data?.register || []);
+    setSummary(reg.data?.summary || { total: 0, approved: 0, killed: 0, high: 0 });
     setRuns(runRes.data?.items || []);
   }
 
@@ -65,6 +100,68 @@ export default function AiGovPage() {
       return;
     }
     setNotice("AI policy updated (core non-binding rails cannot be disabled).");
+    await load();
+  }
+
+  async function seedDefaults() {
+    setNotice(null);
+    const res = await api<{ created: string[]; notice?: string }>(
+      "/api/v1/ai-governance/use-cases/seed-defaults",
+      { method: "POST", body: "{}" },
+    );
+    if (res.error) {
+      setError(res.error.message);
+      return;
+    }
+    setNotice(res.data?.notice || `Seeded: ${(res.data?.created || []).join(", ") || "none"}`);
+    await load();
+  }
+
+  async function createUseCase() {
+    setCreating(true);
+    setNotice(null);
+    const res = await api<UseCaseRow>("/api/v1/ai-governance/use-cases", {
+      method: "POST",
+      body: JSON.stringify({
+        key: form.key.trim(),
+        name: form.name.trim(),
+        riskTier: form.riskTier,
+        description: form.description.trim() || null,
+      }),
+    });
+    setCreating(false);
+    if (res.error) {
+      setError(res.error.message);
+      return;
+    }
+    setForm({ key: "", name: "", riskTier: "limited", description: "" });
+    setNotice(`Created use case ${res.data?.key}`);
+    await load();
+  }
+
+  async function act(id: string, action: "request-approval" | "approve" | "kill" | "resume") {
+    setNotice(null);
+    const body =
+      action === "kill"
+        ? JSON.stringify({ reason: killReason[id]?.trim() || "Emergency kill switch" })
+        : "{}";
+    const res = await api(`/api/v1/ai-governance/use-cases/${id}/${action}`, {
+      method: "POST",
+      body,
+    });
+    if (res.error) {
+      setError(res.error.message);
+      return;
+    }
+    setNotice(
+      action === "kill"
+        ? "Kill switch engaged — runtime assists for this use case are blocked."
+        : action === "resume"
+          ? "Use case resumed to approved."
+          : action === "approve"
+            ? "Use case approved (SoD)."
+            : "Approval requested — another user must decide.",
+    );
     await load();
   }
 
@@ -98,8 +195,8 @@ export default function AiGovPage() {
           AI Governance
         </h1>
         <p className="mt-2 text-[color:var(--muted)]">
-          Stand-alone suite: model inventory, use-case register, policy rails, agent-run ledger, and
-          exam evidence export. Works with or without Finance Workbench.
+          Operational AI use-case register with owners, EU-aligned risk tiers, kill switch, and
+          runtime gates. Model inventory and agent-run evidence for exams.
         </p>
         {error && <p className="mt-3 text-sm text-red-300">{error}</p>}
         {notice && <p className="mt-3 text-sm text-teal-200">{notice}</p>}
@@ -124,7 +221,161 @@ export default function AiGovPage() {
           >
             Export evidence PDF/print
           </button>
+          <button
+            type="button"
+            className="rounded-md border px-3 py-2 text-sm"
+            style={{ borderColor: "var(--line)" }}
+            onClick={seedDefaults}
+          >
+            Seed Finance pack use cases
+          </button>
         </div>
+
+        <h2 className="mt-8 text-lg font-semibold">Use-case register</h2>
+        <p className="mt-1 text-sm text-[color:var(--muted)]">
+          {summary.total} registered · {summary.approved} approved · {summary.killed} killed ·{" "}
+          {summary.high} high-risk. High-tier drafts cannot run assist until dual-control approved.
+        </p>
+
+        <div
+          className="mt-4 grid gap-3 rounded-xl border p-4 sm:grid-cols-2"
+          style={{ borderColor: "var(--line)" }}
+        >
+          <label className="text-sm">
+            Key
+            <input
+              className="mt-1 w-full rounded-md border bg-transparent px-2 py-1.5"
+              style={{ borderColor: "var(--line)" }}
+              placeholder="e.g. vendor_chatbot"
+              value={form.key}
+              onChange={(e) => setForm((f) => ({ ...f, key: e.target.value }))}
+            />
+          </label>
+          <label className="text-sm">
+            Name
+            <input
+              className="mt-1 w-full rounded-md border bg-transparent px-2 py-1.5"
+              style={{ borderColor: "var(--line)" }}
+              value={form.name}
+              onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
+            />
+          </label>
+          <label className="text-sm">
+            Risk tier
+            <select
+              className="mt-1 w-full rounded-md border bg-transparent px-2 py-1.5"
+              style={{ borderColor: "var(--line)" }}
+              value={form.riskTier}
+              onChange={(e) => setForm((f) => ({ ...f, riskTier: e.target.value }))}
+            >
+              <option value="minimal">minimal</option>
+              <option value="limited">limited</option>
+              <option value="high">high</option>
+            </select>
+          </label>
+          <label className="text-sm sm:col-span-2">
+            Description
+            <input
+              className="mt-1 w-full rounded-md border bg-transparent px-2 py-1.5"
+              style={{ borderColor: "var(--line)" }}
+              value={form.description}
+              onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))}
+            />
+          </label>
+          <button
+            type="button"
+            disabled={creating || !form.key.trim() || !form.name.trim()}
+            className="rounded-md border px-3 py-2 text-sm disabled:opacity-40"
+            style={{ borderColor: "var(--line)" }}
+            onClick={createUseCase}
+          >
+            Register use case
+          </button>
+        </div>
+
+        <ul className="mt-4 space-y-3 text-sm">
+          {register.map((u) => (
+            <li
+              key={u.id}
+              className="rounded-xl border px-4 py-3"
+              style={{ borderColor: "var(--line)" }}
+            >
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <div className="font-medium">
+                  {u.name}{" "}
+                  <span className="text-[color:var(--muted)] font-normal">({u.key})</span>
+                </div>
+                <div className="text-xs uppercase tracking-wide text-[color:var(--muted)]">
+                  {u.riskTier} · {u.status}
+                  {u.status === "killed" ? " · KILLED" : ""}
+                </div>
+              </div>
+              {u.description && (
+                <p className="mt-1 text-[color:var(--muted)]">{u.description}</p>
+              )}
+              {u.killReason && (
+                <p className="mt-1 text-red-300">Kill reason: {u.killReason}</p>
+              )}
+              <div className="mt-3 flex flex-wrap gap-2">
+                {(u.status === "draft" || u.status === "pending_approval") && (
+                  <>
+                    <button
+                      type="button"
+                      className="rounded-md border px-2 py-1 text-xs"
+                      style={{ borderColor: "var(--line)" }}
+                      onClick={() => act(u.id, "request-approval")}
+                    >
+                      Request approval
+                    </button>
+                    <button
+                      type="button"
+                      className="rounded-md border px-2 py-1 text-xs"
+                      style={{ borderColor: "var(--line)" }}
+                      onClick={() => act(u.id, "approve")}
+                    >
+                      Approve (SoD)
+                    </button>
+                  </>
+                )}
+                {u.status !== "killed" && (
+                  <>
+                    <input
+                      className="min-w-[12rem] flex-1 rounded-md border bg-transparent px-2 py-1 text-xs"
+                      style={{ borderColor: "var(--line)" }}
+                      placeholder="Kill reason"
+                      value={killReason[u.id] || ""}
+                      onChange={(e) =>
+                        setKillReason((m) => ({ ...m, [u.id]: e.target.value }))
+                      }
+                    />
+                    <button
+                      type="button"
+                      className="rounded-md border border-red-500/40 px-2 py-1 text-xs text-red-200"
+                      onClick={() => act(u.id, "kill")}
+                    >
+                      Kill switch
+                    </button>
+                  </>
+                )}
+                {u.status === "killed" && (
+                  <button
+                    type="button"
+                    className="rounded-md border px-2 py-1 text-xs"
+                    style={{ borderColor: "var(--line)" }}
+                    onClick={() => act(u.id, "resume")}
+                  >
+                    Resume
+                  </button>
+                )}
+              </div>
+            </li>
+          ))}
+          {register.length === 0 && (
+            <li className="text-[color:var(--muted)]">
+              No registered use cases yet. Seed Finance pack defaults or add one above.
+            </li>
+          )}
+        </ul>
 
         <h2 className="mt-8 text-lg font-semibold">Policy rails</h2>
         <ul className="mt-2 grid gap-2 sm:grid-cols-2 text-sm">
@@ -168,7 +419,7 @@ export default function AiGovPage() {
             ))}
         </ul>
 
-        <h2 className="mt-8 text-lg font-semibold">AI use cases</h2>
+        <h2 className="mt-8 text-lg font-semibold">Catalog templates</h2>
         <ul className="mt-2 space-y-2 text-sm">
           {(data?.useCases || []).map((u) => (
             <li
@@ -213,7 +464,6 @@ export default function AiGovPage() {
           {runs.length === 0 && <li>No agent runs yet.</li>}
         </ul>
       </div>
-
     </div>
   );
 }

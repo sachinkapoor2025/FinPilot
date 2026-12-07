@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import { z } from "zod";
-import { approvalRequests, investigationCases } from "@finpilot/db";
+import { aiUseCases, approvalRequests, investigationCases } from "@finpilot/db";
 import { and, desc, eq, sql } from "drizzle-orm";
 import { getDb } from "../lib/db.js";
 import { fail, ok } from "../lib/http.js";
@@ -109,6 +109,27 @@ approvalRoutes.post("/:id/decide", async (c) => {
       );
   }
 
+  if (existing.type === "ai_use_case") {
+    const payload =
+      existing.payload && typeof existing.payload === "object"
+        ? (existing.payload as { useCaseId?: string })
+        : {};
+    if (payload.useCaseId) {
+      await db
+        .update(aiUseCases)
+        .set({
+          status: parsed.data.decision === "approved" ? "approved" : "draft",
+          updatedAt: new Date(),
+        })
+        .where(
+          and(
+            eq(aiUseCases.id, payload.useCaseId),
+            eq(aiUseCases.tenantId, auth.tenantId),
+          ),
+        );
+    }
+  }
+
   await writeAudit({
     tenantId: auth.tenantId,
     actorUserId: auth.sub,
@@ -128,6 +149,8 @@ approvalRoutes.post("/:id/decide", async (c) => {
     notice:
       existing.type === "sar_filing"
         ? "Human dual-control recorded. FinPilot did not file a SAR with any regulator."
-        : "Decision recorded.",
+        : existing.type === "ai_use_case"
+          ? "AI use-case approval decision recorded (SoD)."
+          : "Decision recorded.",
   });
 });

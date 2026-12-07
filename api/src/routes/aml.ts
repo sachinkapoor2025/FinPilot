@@ -13,6 +13,10 @@ import { writeAudit } from "../lib/audit.js";
 import { requireAuth, type AuthVariables } from "../middleware/auth.js";
 import { AML_DISCLAIMER, runAmlInvestigationAssist } from "../services/aml-assist.js";
 import { enrichNarrativeWithLlm } from "../services/llm-gateway.js";
+import {
+  gateAssistUseCase,
+  governanceStamp,
+} from "../services/ai-use-case-gate.js";
 
 const createSchema = z.object({
   title: z.string().min(3).max(300),
@@ -284,6 +288,11 @@ amlRoutes.post("/cases/:id/assist", async (c) => {
   });
   if (!existing) return fail(c, 404, "not_found", "Case not found");
 
+  const useGate = await gateAssistUseCase(auth.tenantId, "aml_kyc");
+  if (!useGate.allowed) {
+    return fail(c, 403, useGate.code, useGate.reason);
+  }
+
   const evidence = await db
     .select()
     .from(caseEvidence)
@@ -351,6 +360,7 @@ amlRoutes.post("/cases/:id/assist", async (c) => {
           noAutoSar: llm.noAutoSar,
           modelProvider: llm.modelProvider,
           modelId: llm.modelId,
+          ...governanceStamp(useGate),
         },
       },
       steps: assist.steps,
@@ -419,6 +429,7 @@ amlRoutes.post("/cases/:id/assist", async (c) => {
         modelProvider: llm.modelProvider,
         modelId: llm.modelId,
         usedLlm: llm.usedLlm,
+        ...governanceStamp(useGate),
       },
     },
   });

@@ -1,5 +1,20 @@
 # Release notes
 
+## 0.5.5 — AI use-case register + kill switch
+
+### Added
+- `ai_use_cases` table (migration `0005`) — operational register: owners, risk tiers, kill switch
+- AI Governance APIs: CRUD, seed defaults, request-approval, approve (SoD), kill, resume
+- Runtime gate on AML / credit / claims assist when AI Governance suite is enabled
+- Evidence export includes the live use-case register
+- UI: register, seed, kill/resume, dual-control actions on `/app/ai-governance`
+- GTM: `gtm/10-ai-governance-wedge.md`
+
+### Guards
+- High/prohibited-tier drafts cannot run assist until approved
+- Killed / paused use cases return `403` on assist
+- Ungoverned assists are allowed but stamped when no register entry exists
+
 ## 0.5.1 — Users invite, exports, LLM gateway stub, GTM pack
 
 ### Added

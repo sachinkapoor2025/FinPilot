@@ -65,6 +65,37 @@ async function repairScanTables(
   }
 }
 
+async function repairAiUseCasesTable(
+  client: postgres.Sql,
+  migrationsFolder: string,
+): Promise<void> {
+  const sqlPath = path.join(migrationsFolder, "0005_ai_use_cases.sql");
+  if (!existsSync(sqlPath)) return;
+  const raw = readFileSync(sqlPath, "utf8");
+  const statements = raw
+    .split(/-->\s*statement-breakpoint/)
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .map((s) =>
+      s
+        .replace(/CREATE TABLE "/g, 'CREATE TABLE IF NOT EXISTS "')
+        .replace(/CREATE UNIQUE INDEX "/g, 'CREATE UNIQUE INDEX IF NOT EXISTS "')
+        .replace(/CREATE INDEX "/g, 'CREATE INDEX IF NOT EXISTS "'),
+    );
+
+  for (const statement of statements) {
+    if (/ADD CONSTRAINT/i.test(statement)) {
+      await client.unsafe(statement).catch((err: { code?: string }) => {
+        if (err?.code !== "42710") throw err;
+      });
+      continue;
+    }
+    await client.unsafe(statement).catch((err: { code?: string }) => {
+      if (err?.code !== "42P07" && err?.code !== "42710") throw err;
+    });
+  }
+}
+
 /**
  * Apply pending Drizzle migrations and verify scan/findings tables exist.
  * Safe to call repeatedly (no-op when already applied).
@@ -113,6 +144,9 @@ export async function runMigrations(databaseUrl = env.databaseUrl): Promise<{
     await client
       .unsafe(`ALTER TABLE "users" ADD COLUMN IF NOT EXISTS "mfa_secret" text`)
       .catch(() => undefined);
+
+    // Ensure AI use-case register exists even if journal drifted
+    await repairAiUseCasesTable(client, migrationsFolder);
 
     return { ok: true, migrationsFolder, tables, repaired };
   } finally {

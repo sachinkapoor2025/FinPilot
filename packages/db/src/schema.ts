@@ -311,6 +311,33 @@ export const findings = pgTable("findings", {
   index("findings_scan_run_idx").on(t.scanRunId),
 ]);
 
+/** Operational AI use-case register — owners, risk tier, kill switch */
+export const aiUseCases = pgTable("ai_use_cases", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  tenantId: uuid("tenant_id").notNull().references(() => tenants.id),
+  key: varchar("key", { length: 64 }).notNull(),
+  name: varchar("name", { length: 200 }).notNull(),
+  description: text("description"),
+  intendedPurpose: text("intended_purpose"),
+  riskTier: varchar("risk_tier", { length: 32 }).notNull().default("limited"),
+  status: varchar("status", { length: 32 }).notNull().default("draft"),
+  ownerUserId: uuid("owner_user_id").references(() => users.id),
+  challengerUserId: uuid("challenger_user_id").references(() => users.id),
+  humanOversight: varchar("human_oversight", { length: 32 }).notNull().default("required"),
+  decisionBinding: boolean("decision_binding").notNull().default(false),
+  vendorOrInternal: varchar("vendor_or_internal", { length: 32 }).notNull().default("internal"),
+  modelRefs: jsonb("model_refs").$type<unknown[]>().default([]),
+  systemPromptHash: varchar("system_prompt_hash", { length: 64 }),
+  killSwitchAt: timestamp("kill_switch_at", { withTimezone: true }),
+  killReason: text("kill_reason"),
+  ...timestamps,
+}, (t) => [
+  uniqueIndex("ai_use_cases_tenant_key_uidx").on(t.tenantId, t.key),
+  index("ai_use_cases_tenant_idx").on(t.tenantId),
+  index("ai_use_cases_tenant_status_idx").on(t.tenantId, t.status),
+  index("ai_use_cases_tenant_risk_idx").on(t.tenantId, t.riskTier),
+]);
+
 export type Tenant = typeof tenants.$inferSelect;
 export type User = typeof users.$inferSelect;
 export type Application = typeof applications.$inferSelect;
@@ -322,3 +349,4 @@ export type ApprovalRequest = typeof approvalRequests.$inferSelect;
 export type ScanTarget = typeof scanTargets.$inferSelect;
 export type ScanRun = typeof scanRuns.$inferSelect;
 export type Finding = typeof findings.$inferSelect;
+export type AiUseCase = typeof aiUseCases.$inferSelect;

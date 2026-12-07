@@ -1,15 +1,17 @@
 import { Hono } from "hono";
 import { z } from "zod";
-import { agentRuns, tenants } from "@finpilot/db";
+import { agentRuns, aiUseCases, tenants } from "@finpilot/db";
 import { and, desc, eq, gte, lte, sql } from "drizzle-orm";
 import { getDb } from "../lib/db.js";
 import { fail, ok } from "../lib/http.js";
 import { writeAudit } from "../lib/audit.js";
 import { requireAuth, requireRoles, type AuthVariables } from "../middleware/auth.js";
 import { oidcConfigured } from "../lib/oidc.js";
+import { aiUseCaseRoutes } from "./ai-use-cases.js";
 
 export const aiGovernanceRoutes = new Hono<{ Variables: AuthVariables }>();
 aiGovernanceRoutes.use("*", requireAuth);
+aiGovernanceRoutes.route("/", aiUseCaseRoutes);
 
 const DEFAULT_POLICY = {
   policyVersion: "finpilot-ai-gov-v1",
@@ -133,9 +135,16 @@ aiGovernanceRoutes.get("/inventory", async (c) => {
     .from(agentRuns)
     .where(eq(agentRuns.tenantId, auth.tenantId));
 
+  const register = await db
+    .select()
+    .from(aiUseCases)
+    .where(eq(aiUseCases.tenantId, auth.tenantId))
+    .orderBy(desc(aiUseCases.updatedAt));
+
   return ok(c, {
     models: MODEL_INVENTORY,
     useCases: USE_CASES,
+    register,
     policy,
     controls: {
       suggestionOnly: policy.suggestionOnly,
@@ -294,6 +303,12 @@ aiGovernanceRoutes.get("/export", async (c) => {
     .orderBy(desc(agentRuns.createdAt))
     .limit(2000);
 
+  const register = await db
+    .select()
+    .from(aiUseCases)
+    .where(eq(aiUseCases.tenantId, auth.tenantId))
+    .orderBy(desc(aiUseCases.updatedAt));
+
   if (format === "html") {
     const bodyRows = rows
       .map((r) => {
@@ -304,6 +319,12 @@ aiGovernanceRoutes.get("/export", async (c) => {
         return `<tr><td>${esc(r.createdAt?.toISOString?.() || "")}</td><td>${esc(r.agentKey)}</td><td>${esc(r.modelProvider || "")}</td><td>${esc(r.modelId || "")}</td><td>${esc(gh || "")}</td><td>${esc(r.status)}</td></tr>`;
       })
       .join("");
+    const registerRows = register
+      .map(
+        (u) =>
+          `<tr><td>${esc(u.key)}</td><td>${esc(u.name)}</td><td>${esc(u.riskTier)}</td><td>${esc(u.status)}</td><td>${esc(u.killReason || "")}</td></tr>`,
+      )
+      .join("");
     const html = `<!DOCTYPE html><html><head><meta charset="utf-8"/><title>AI governance evidence</title>
 <style>body{font-family:Georgia,serif;margin:2rem}table{border-collapse:collapse;width:100%;font-size:12px}
 th,td{border:1px solid #ccc;padding:6px;text-align:left}th{background:#f4f4f4}
@@ -313,12 +334,15 @@ th,td{border:1px solid #ccc;padding:6px;text-align:left}th{background:#f4f4f4}
 <p>Tenant ${esc(auth.tenantId)} · ${esc(from.toISOString())} → ${esc(now.toISOString())}</p>
 <h2>Policy</h2>
 <pre>${esc(JSON.stringify(policy, null, 2))}</pre>
+<h2>AI use-case register (${register.length})</h2>
+<table><thead><tr><th>Key</th><th>Name</th><th>Risk</th><th>Status</th><th>Kill reason</th></tr></thead>
+<tbody>${registerRows || "<tr><td colspan=5>No registered use cases</td></tr>"}</tbody></table>
 <h2>Model inventory</h2>
 <pre>${esc(JSON.stringify(MODEL_INVENTORY, null, 2))}</pre>
 <h2>Agent runs (${rows.length})</h2>
 <table><thead><tr><th>Time</th><th>Agent</th><th>Provider</th><th>Model</th><th>Prompt hash</th><th>Status</th></tr></thead>
 <tbody>${bodyRows}</tbody></table>
-<p>Suggestion-only. No auto-SAR / auto credit / auto claims. Human accountability required.</p>
+<p>Suggestion-only. No auto-SAR / auto credit / auto claims. Human accountability required. Kill switch blocks runtime assists.</p>
 </body></html>`;
     return c.html(html);
   }
@@ -330,6 +354,7 @@ th,td{border:1px solid #ccc;padding:6px;text-align:left}th{background:#f4f4f4}
     policy,
     models: MODEL_INVENTORY,
     useCases: USE_CASES,
+    register,
     runs: rows,
     notice: "AI governance evidence pack for exams / internal audit.",
   });

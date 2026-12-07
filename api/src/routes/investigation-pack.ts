@@ -13,6 +13,10 @@ import { writeAudit } from "../lib/audit.js";
 import { requireAuth, type AuthVariables } from "../middleware/auth.js";
 import { packDisclaimer, runPackAssist } from "../services/pack-assist.js";
 import { enrichNarrativeWithLlm } from "../services/llm-gateway.js";
+import {
+  gateAssistUseCase,
+  governanceStamp,
+} from "../services/ai-use-case-gate.js";
 
 const createSchema = z.object({
   title: z.string().min(3).max(300),
@@ -246,6 +250,12 @@ export function createInvestigationPackRoutes(opts: {
       ),
     });
     if (!existing) return fail(c, 404, "not_found", "Case not found");
+
+    const useGate = await gateAssistUseCase(auth.tenantId, opts.pack);
+    if (!useGate.allowed) {
+      return fail(c, 403, useGate.code, useGate.reason);
+    }
+
     const evidence = await db
       .select()
       .from(caseEvidence)
@@ -291,6 +301,7 @@ export function createInvestigationPackRoutes(opts: {
             policyVersion: llm.policyVersion,
             suggestionOnly: true,
             noAutoDecision: true,
+            ...governanceStamp(useGate),
           },
           usedLlm: llm.usedLlm,
         },
@@ -335,6 +346,7 @@ export function createInvestigationPackRoutes(opts: {
           policyVersion: llm.policyVersion,
           suggestionOnly: true,
           usedLlm: llm.usedLlm,
+          ...governanceStamp(useGate),
         },
       },
     });
@@ -363,13 +375,15 @@ export function createInvestigationPackRoutes(opts: {
       .values({
         tenantId: auth.tenantId,
         caseId: existing.id,
-        requestType: opts.approvalType,
+        type: opts.approvalType,
+        title: `${opts.pack} dual-control — ${existing.caseNumber}`,
         status: "pending",
+        level: 2,
         requestedByUserId: auth.sub,
-        rationale: body.success ? body.data.rationale || null : null,
         payload: {
           pack: opts.pack,
           caseNumber: existing.caseNumber,
+          rationale: body.success ? body.data.rationale || null : null,
           notice: "Dual-control required. Requester cannot self-approve.",
         },
       })
