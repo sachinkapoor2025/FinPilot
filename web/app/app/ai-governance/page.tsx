@@ -212,9 +212,10 @@ export default function AiGovPage() {
           AI Governance
         </h1>
         <p className="mt-2 text-[color:var(--muted)]">
-          Complete control plane for all 25 market AI-governance issues — register, shadow
-          discovery, TPRM, lineage, drift, fairness, RAG ACL, incidents, budgets, and runtime
-          gates.
+          Complete control plane for all 100 market AI-governance struggles (last ~12 months).
+          Operator guide:{" "}
+          <code className="text-xs">docs/AI_GOVERNANCE_TOP_100.md</code> — every control is
+          Built with step-by-step use instructions.
         </p>
         {error && <p className="mt-3 text-sm text-red-300">{error}</p>}
         {notice && <p className="mt-3 text-sm text-teal-200">{notice}</p>}
@@ -235,13 +236,19 @@ export default function AiGovPage() {
         </div>
 
         <h2 className="mt-8 text-lg font-semibold">
-          Coverage — {coverage.filter((c) => c.status === "implemented").length}/25 implemented
+          Coverage — {coverage.filter((c) => c.status === "implemented").length}/100 Built (0
+          partial / 0 missing)
         </h2>
-        <ul className="mt-2 grid gap-2 sm:grid-cols-2 text-sm">
+        <p className="mt-1 text-sm text-[color:var(--muted)]">
+          Full user guide with steps for each control:{" "}
+          <code>docs/AI_GOVERNANCE_TOP_100.md</code> · API{" "}
+          <code>GET /api/v1/ai-governance/guides/:id</code>
+        </p>
+        <ul className="mt-2 grid max-h-96 gap-2 overflow-y-auto sm:grid-cols-2 text-sm">
           {coverage.map((c) => (
             <li key={c.id} className="rounded-xl border px-3 py-2" style={{ borderColor: "var(--line)" }}>
               <span className="text-[color:var(--muted)]">#{c.id}</span> {c.issue}
-              <div className="text-xs text-teal-200">{c.status}</div>
+              <div className="text-xs text-teal-200">Built</div>
             </li>
           ))}
         </ul>

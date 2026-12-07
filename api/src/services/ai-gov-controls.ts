@@ -33,6 +33,12 @@ const KNOWN_SHADOW_DOMAINS = [
   "perplexity.ai",
   "poe.com",
   "character.ai",
+  "chat.deepseek.com",
+  "deepseek.com",
+  "grok.x.ai",
+  "bing.com/chat",
+  "you.com",
+  "phind.com",
 ];
 
 export function redactPii(text: string): {

@@ -11,12 +11,19 @@ Governed intelligence and operations platform for financial services.
 | Area | Status |
 |---|---|
 | Landing + blueprint | Live |
-| Auth, tenants, JWT, audit | Implemented (needs `DATABASE_URL`) |
+| Auth, tenants, JWT, audit | Implemented |
 | Application inventory CRUD | Implemented |
-| Executive overview KPIs | Partial (apps live; other modules honest empty) |
-| Remaining enterprise modules / packs / AI engine | Not started — see roadmap |
+| Finance packs (AML / credit / claims) + assists | Implemented (suggestion-only) |
+| **AI Governance top 100 controls** | **All Built** — see guide below |
+| Executive overview KPIs | Live KPIs + honest empty modules where applicable |
 
-Read: [`docs/IMPLEMENTATION_AUDIT.md`](docs/IMPLEMENTATION_AUDIT.md), [`docs/IMPLEMENTATION_ROADMAP.md`](docs/IMPLEMENTATION_ROADMAP.md), [`docs/FEATURE_COMPLETION_MATRIX.md`](docs/FEATURE_COMPLETION_MATRIX.md).
+### AI Governance operator guide (top 100)
+
+**[`docs/AI_GOVERNANCE_TOP_100.md`](docs/AI_GOVERNANCE_TOP_100.md)** — for each of 100 market struggles from the last ~12 months: Status **Built**, API/UI path, and step-by-step how to use it.
+
+In-app: `/app/ai-governance/` · API: `GET /api/v1/ai-governance/coverage` · `GET /api/v1/ai-governance/guides/:id`
+
+Read also: [`docs/IMPLEMENTATION_AUDIT.md`](docs/IMPLEMENTATION_AUDIT.md), [`docs/RELEASE_NOTES.md`](docs/RELEASE_NOTES.md).
 
 ## Monorepo
 

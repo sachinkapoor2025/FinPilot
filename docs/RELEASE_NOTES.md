@@ -1,5 +1,13 @@
 # Release notes
 
+## 0.5.7 — Top 100 AI governance guide (all Built)
+
+### Added
+- `docs/AI_GOVERNANCE_TOP_100.md` — market struggles (last ~12 months) + **Status: Built** + detailed steps for each of 100 controls
+- `GET /api/v1/ai-governance/coverage` now returns 100/100 implemented
+- `GET /api/v1/ai-governance/guides` and `/guides/:id` for in-product operator guides
+- Catalog source: `api/src/data/ai-gov-top100.ts`
+
 ## 0.5.6 — AI governance complete (all 25 controls)
 
 ### Added

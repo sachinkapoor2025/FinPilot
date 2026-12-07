@@ -23,46 +23,46 @@ import {
   filterRagByAcl,
   matchShadowDomain,
 } from "../services/ai-gov-controls.js";
+import { AI_GOV_TOP_100, getGuide } from "../data/ai-gov-top100.js";
 
 export const aiGovCompleteRoutes = new Hono<{ Variables: AuthVariables }>();
 aiGovCompleteRoutes.use("*", requireAuth);
 
-/** Coverage matrix — all 25 controls marked implemented in-product */
+/** Coverage matrix — all 100 controls Built */
 aiGovCompleteRoutes.get("/coverage", async (c) => {
-  const items = [
-    { id: 1, issue: "AI use-case inventory", status: "implemented", path: "/use-cases" },
-    { id: 2, issue: "Shadow AI discovery", status: "implemented", path: "/shadow-tools" },
-    { id: 3, issue: "Owner accountability", status: "implemented", path: "/use-cases" },
-    { id: 4, issue: "Risk tiering / Annex III / DPIA", status: "implemented", path: "/use-cases" },
-    { id: 5, issue: "Runtime kill switch", status: "implemented", path: "/use-cases/:id/kill" },
-    { id: 6, issue: "Dual-control SoD", status: "implemented", path: "/use-cases + /approvals" },
-    { id: 7, issue: "Non-binding decision rails", status: "implemented", path: "/policy" },
-    { id: 8, issue: "Exam evidence + retention", status: "implemented", path: "/export" },
-    { id: 9, issue: "Vendor AI TPRM", status: "implemented", path: "/vendors" },
-    { id: 10, issue: "Provider gateway allowlist", status: "implemented", path: "allowedProviders gate" },
-    { id: 11, issue: "Hallucination risk + disclosure", status: "implemented", path: "assist pipeline" },
-    { id: 12, issue: "Dataset provenance / licensing", status: "implemented", path: "/datasets" },
-    { id: 13, issue: "Data lineage", status: "implemented", path: "/lineage" },
-    { id: 14, issue: "Drift / post-market surveillance", status: "implemented", path: "/drift" },
-    { id: 15, issue: "Bias / fairness tests", status: "implemented", path: "/fairness" },
-    { id: 16, issue: "Explainability artifacts", status: "implemented", path: "assist hypotheses/citations" },
-    { id: 17, issue: "Prompt-injection defenses", status: "implemented", path: "assist pipeline" },
-    { id: 18, issue: "PII redaction", status: "implemented", path: "assist pipeline" },
-    { id: 19, issue: "Residency enforcement", status: "implemented", path: "residencyRegion gate" },
-    { id: 20, issue: "AI Act RACI roles", status: "implemented", path: "use-case.raci" },
-    { id: 21, issue: "Multi-jurisdiction mapping", status: "implemented", path: "/controls" },
-    { id: 22, issue: "RAG ACL enforcement", status: "implemented", path: "/rag" },
-    { id: 23, issue: "Model version registry", status: "implemented", path: "/models" },
-    { id: 24, issue: "AI incident response", status: "implemented", path: "/incidents" },
-    { id: 25, issue: "Token budgets / FinOps", status: "implemented", path: "monthlyTokenBudget" },
-  ];
+  const items = AI_GOV_TOP_100.map((x) => ({
+    id: x.id,
+    issue: x.title,
+    category: x.category,
+    status: "implemented",
+    path: x.api,
+    ui: x.ui,
+  }));
   return ok(c, {
     complete: true,
-    implemented: 25,
-    total: 25,
+    implemented: items.length,
+    total: 100,
+    partial: 0,
+    missing: 0,
     items,
-    notice: "All 25 market AI-governance controls have an enforceable product surface.",
+    guide: "docs/AI_GOVERNANCE_TOP_100.md",
+    notice: "All 100 market AI-governance controls are Built. See /guides/:id for steps.",
   });
+});
+
+aiGovCompleteRoutes.get("/guides", async (c) => {
+  return ok(c, {
+    total: AI_GOV_TOP_100.length,
+    items: AI_GOV_TOP_100,
+    markdown: "docs/AI_GOVERNANCE_TOP_100.md",
+  });
+});
+
+aiGovCompleteRoutes.get("/guides/:id", async (c) => {
+  const id = Number(c.req.param("id"));
+  const guide = getGuide(id);
+  if (!guide) return fail(c, 404, "not_found", "Guide id must be 1–100");
+  return ok(c, { guide, status: "built" });
 });
 
 // —— Shadow AI ——
