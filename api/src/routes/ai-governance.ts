@@ -17,6 +17,7 @@ import { requireAuth, requireRoles, type AuthVariables } from "../middleware/aut
 import { oidcConfigured } from "../lib/oidc.js";
 import { aiUseCaseRoutes } from "./ai-use-cases.js";
 import { aiGovCompleteRoutes } from "./ai-gov-complete.js";
+import { aiGovV2Routes } from "./ai-gov-v2.js";
 import { AI_GOV_TOP_100 } from "../data/ai-gov-top100.js";
 import { buildAiGovEvidenceHtml } from "../services/ai-gov-evidence-report.js";
 
@@ -24,6 +25,7 @@ export const aiGovernanceRoutes = new Hono<{ Variables: AuthVariables }>();
 aiGovernanceRoutes.use("*", requireAuth);
 aiGovernanceRoutes.route("/", aiUseCaseRoutes);
 aiGovernanceRoutes.route("/", aiGovCompleteRoutes);
+aiGovernanceRoutes.route("/", aiGovV2Routes);
 
 const DEFAULT_POLICY = {
   policyVersion: "finpilot-ai-gov-v1",

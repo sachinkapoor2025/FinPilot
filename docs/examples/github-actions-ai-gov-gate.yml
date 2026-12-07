@@ -1,0 +1,28 @@
+# Example: block a model/agent release when FinPilot governance gate returns "block".
+# Requires FINPILOT_API_BASE and FINPILOT_TOKEN secrets. No new AWS resources.
+name: AI Governance Gate
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  governance-gate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Evaluate FinPilot CI/CD gate
+        env:
+          API: ${{ secrets.FINPILOT_API_BASE }}
+          TOKEN: ${{ secrets.FINPILOT_TOKEN }}
+        run: |
+          set -euo pipefail
+          RESP=$(curl -sS -X POST "$API/api/v1/ai-governance/cicd/gate" \
+            -H "Authorization: Bearer $TOKEN" \
+            -H "Content-Type: application/json" \
+            -d "{\"gateType\":\"model_release\",\"subjectRef\":\"${GITHUB_REPOSITORY}@${GITHUB_SHA}\",\"changeTicket\":\"${{ github.run_id }}\",\"evalPassed\":true,\"securityPassed\":true,\"controlFailures\":0,\"requestedBy\":\"github-actions\"}")
+          echo "$RESP"
+          DECISION=$(echo "$RESP" | python3 -c "import sys,json; d=json.load(sys.stdin); print((d.get('data') or d).get('decision',{}).get('decision','block'))")
+          if [ "$DECISION" != "allow" ]; then
+            echo "Governance gate blocked release: $DECISION"
+            exit 1
+          fi

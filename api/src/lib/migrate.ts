@@ -167,6 +167,10 @@ export async function runMigrations(databaseUrl = env.databaseUrl): Promise<{
     // Ensure AI use-case register exists even if journal drifted
     await repairAiUseCasesTable(client, migrationsFolder);
     await repairAiGovComplete(client, migrationsFolder);
+    await applyIdempotentSqlFile(
+      client,
+      path.join(migrationsFolder, "0007_ai_gov_v2.sql"),
+    );
 
     return { ok: true, migrationsFolder, tables, repaired };
   } finally {

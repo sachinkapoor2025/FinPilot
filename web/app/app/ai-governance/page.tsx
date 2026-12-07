@@ -1,7 +1,21 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
+import { AiGovSubnav } from "@/components/AiGovSubnav";
 import { API_BASE, api, getSession, openExport } from "@/lib/api";
+
+type OverviewKpis = {
+  registeredUseCases: number;
+  agents: number;
+  discoveredAssets: number;
+  unregisteredDiscovered: number;
+  controlsNotPassing: number;
+  openIncidents: number;
+  tokensTracked: number;
+  costMicrosTracked: number;
+  cicdBlocks: number;
+};
 
 type CoverageItem = { id: number; issue: string; status: string; path: string };
 type UseCaseRow = {
@@ -35,6 +49,8 @@ export default function AiGovPage() {
   const [vendors, setVendors] = useState<Array<Record<string, unknown>>>([]);
   const [incidents, setIncidents] = useState<Array<Record<string, unknown>>>([]);
   const [controls, setControls] = useState<Array<Record<string, unknown>>>([]);
+  const [kpis, setKpis] = useState<OverviewKpis | null>(null);
+  const [kpiAt, setKpiAt] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [killReason, setKillReason] = useState<Record<string, string>>({});
@@ -47,7 +63,7 @@ export default function AiGovPage() {
   });
 
   async function load() {
-    const [inv, reg, cov, sh, ven, inc, ctl] = await Promise.all([
+    const [inv, reg, cov, sh, ven, inc, ctl, ov] = await Promise.all([
       api<Inventory>("/api/v1/ai-governance/inventory"),
       api<{ items: UseCaseRow[] }>("/api/v1/ai-governance/use-cases"),
       api<{ items: CoverageItem[]; implemented: number }>("/api/v1/ai-governance/coverage"),
@@ -55,6 +71,9 @@ export default function AiGovPage() {
       api<{ items: Array<Record<string, unknown>> }>("/api/v1/ai-governance/vendors"),
       api<{ items: Array<Record<string, unknown>> }>("/api/v1/ai-governance/incidents"),
       api<{ items: Array<Record<string, unknown>> }>("/api/v1/ai-governance/controls"),
+      api<{ kpis: OverviewKpis; generatedAt: string; notice?: string }>(
+        "/api/v1/ai-governance/overview",
+      ),
     ]);
     if (inv.error || reg.error) {
       setError(inv.error?.message || reg.error?.message || "Load failed");
@@ -68,6 +87,8 @@ export default function AiGovPage() {
     setVendors(ven.data?.items || []);
     setIncidents(inc.data?.items || []);
     setControls(ctl.data?.items || []);
+    setKpis(ov.data?.kpis || null);
+    setKpiAt(ov.data?.generatedAt || null);
   }
 
   useEffect(() => {
@@ -207,18 +228,54 @@ export default function AiGovPage() {
 
   return (
     <div className="space-y-10">
+      <AiGovSubnav />
       <div>
         <h1 className="text-3xl" style={{ fontFamily: "var(--font-display)" }}>
-          AI Governance
+          AI Governance 2.0
         </h1>
         <p className="mt-2 text-[color:var(--muted)]">
-          Complete control plane for all 100 market AI-governance struggles (last ~12 months).
-          Operator guide:{" "}
-          <code className="text-xs">docs/AI_GOVERNANCE_TOP_100.md</code> — every control is
-          Built with step-by-step use instructions.
+          Enterprise control plane — inventory, agents, discovery, effectiveness-tested controls,
+          and board evidence. Guide:{" "}
+          <code className="text-xs">docs/AI_GOVERNANCE_TOP_100.md</code>. Map:{" "}
+          <code className="text-xs">docs/AI_GOVERNANCE_2_IMPLEMENTATION_MAP.md</code>.
         </p>
         {error && <p className="mt-3 text-sm text-red-300">{error}</p>}
         {notice && <p className="mt-3 text-sm text-teal-200">{notice}</p>}
+
+        {kpis && (
+          <div className="mt-6 grid gap-3 sm:grid-cols-3 lg:grid-cols-4 text-sm">
+            {(
+              [
+                ["Use cases", kpis.registeredUseCases, "/app/ai-governance/"],
+                ["Agents", kpis.agents, "/app/ai-governance/agents/"],
+                ["Discovered", kpis.discoveredAssets, "/app/ai-governance/discovery/"],
+                ["Unregistered", kpis.unregisteredDiscovered, "/app/ai-governance/discovery/"],
+                ["Controls not passing", kpis.controlsNotPassing, "/app/ai-governance/controls/"],
+                ["Open incidents", kpis.openIncidents, "/app/ai-governance/"],
+                ["Tokens tracked", kpis.tokensTracked, "/app/ai-governance/finops/"],
+                ["CI/CD blocks", kpis.cicdBlocks, "/app/ai-governance/cicd/"],
+              ] as const
+            ).map(([label, value, href]) => (
+              <Link
+                key={label}
+                href={href}
+                className="rounded-xl border px-3 py-3"
+                style={{ borderColor: "var(--line)" }}
+              >
+                <div className="text-xs text-[color:var(--muted)]">{label}</div>
+                <div className="text-2xl" style={{ fontFamily: "var(--font-display)" }}>
+                  {value}
+                </div>
+              </Link>
+            ))}
+          </div>
+        )}
+        {kpiAt && (
+          <p className="mt-2 text-xs text-[color:var(--muted)]">
+            KPIs from live tenant data · updated {new Date(kpiAt).toLocaleString()} · empty
+            discovery ≠ no shadow AI
+          </p>
+        )}
 
         <div className="mt-6 flex flex-wrap gap-2">
           <button type="button" className="rounded-md border px-3 py-2 text-sm" style={{ borderColor: "var(--line)" }} onClick={() => downloadEvidence("html")}>

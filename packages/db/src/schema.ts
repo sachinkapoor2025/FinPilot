@@ -486,6 +486,11 @@ export const aiIncidents = pgTable("ai_incidents", {
   summary: text("summary"),
   regulatorReportDraft: text("regulator_report_draft"),
   containmentActions: jsonb("containment_actions").$type<string[]>().default([]),
+  timeline: jsonb("timeline").$type<unknown[]>().default([]),
+  rootCause: text("root_cause"),
+  correctiveActions: jsonb("corrective_actions").$type<string[]>().default([]),
+  forensicsPreserved: boolean("forensics_preserved").notNull().default(false),
+  notificationAssessment: text("notification_assessment"),
   openedByUserId: uuid("opened_by_user_id").references(() => users.id),
   closedAt: timestamp("closed_at", { withTimezone: true }),
   ...timestamps,
@@ -538,6 +543,319 @@ export const aiSecurityChecks = pgTable("ai_security_checks", {
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 }, (t) => [index("ai_security_checks_tenant_idx").on(t.tenantId)]);
 
+/** AI Gov 2.0 — control effectiveness (Built ≠ effective) */
+export const aiControlDefinitions = pgTable("ai_control_definitions", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  tenantId: uuid("tenant_id").notNull().references(() => tenants.id),
+  controlKey: varchar("control_key", { length: 32 }).notNull(),
+  name: varchar("name", { length: 300 }).notNull(),
+  description: text("description"),
+  category: varchar("category", { length: 64 }).notNull(),
+  riskAddressed: text("risk_addressed"),
+  assetTypes: jsonb("asset_types").$type<string[]>().default([]),
+  regulatoryMappings: jsonb("regulatory_mappings").$type<string[]>().default([]),
+  ownerUserId: uuid("owner_user_id").references(() => users.id),
+  lifecycleStatus: varchar("lifecycle_status", { length: 64 }).notNull().default("implemented"),
+  testProcedure: text("test_procedure"),
+  evidenceRequirements: text("evidence_requirements"),
+  testFrequencyDays: integer("test_frequency_days").notNull().default(90),
+  lastTestedAt: timestamp("last_tested_at", { withTimezone: true }),
+  nextTestAt: timestamp("next_test_at", { withTimezone: true }),
+  lastTestResult: varchar("last_test_result", { length: 32 }),
+  effectivenessScore: integer("effectiveness_score").notNull().default(0),
+  exceptionNote: text("exception_note"),
+  remediationOwnerId: uuid("remediation_owner_id").references(() => users.id),
+  remediationDeadline: timestamp("remediation_deadline", { withTimezone: true }),
+  ...timestamps,
+}, (t) => [
+  uniqueIndex("ai_control_definitions_tenant_key_uidx").on(t.tenantId, t.controlKey),
+  index("ai_control_definitions_tenant_idx").on(t.tenantId),
+]);
+
+export const aiControlTests = pgTable("ai_control_tests", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  tenantId: uuid("tenant_id").notNull().references(() => tenants.id),
+  controlDefinitionId: uuid("control_definition_id").notNull().references(() => aiControlDefinitions.id),
+  result: varchar("result", { length: 32 }).notNull(),
+  evidenceRefs: jsonb("evidence_refs").$type<string[]>().default([]),
+  notes: text("notes"),
+  testedByUserId: uuid("tested_by_user_id").references(() => users.id),
+  testedAt: timestamp("tested_at", { withTimezone: true }).defaultNow().notNull(),
+  ...timestamps,
+}, (t) => [index("ai_control_tests_tenant_idx").on(t.tenantId)]);
+
+/** Agentic AI governance */
+export const aiAgents = pgTable("ai_agents", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  tenantId: uuid("tenant_id").notNull().references(() => tenants.id),
+  key: varchar("key", { length: 64 }).notNull(),
+  name: varchar("name", { length: 200 }).notNull(),
+  description: text("description"),
+  status: varchar("status", { length: 32 }).notNull().default("registered"),
+  riskTier: varchar("risk_tier", { length: 32 }).notNull().default("limited"),
+  ownerUserId: uuid("owner_user_id").references(() => users.id),
+  businessOwnerUserId: uuid("business_owner_user_id").references(() => users.id),
+  useCaseId: uuid("use_case_id").references(() => aiUseCases.id),
+  parentAgentId: uuid("parent_agent_id"),
+  modelProvider: varchar("model_provider", { length: 64 }),
+  modelId: varchar("model_id", { length: 120 }),
+  instructionVersion: varchar("instruction_version", { length: 64 }).default("v1"),
+  autonomyLevel: varchar("autonomy_level", { length: 32 }).notNull().default("suggest"),
+  monthlyBudgetTokens: integer("monthly_budget_tokens").notNull().default(250000),
+  tokensUsedMonth: integer("tokens_used_month").notNull().default(0),
+  killSwitchAt: timestamp("kill_switch_at", { withTimezone: true }),
+  killReason: text("kill_reason"),
+  memoryPolicy: jsonb("memory_policy").$type<Record<string, unknown>>().default({}),
+  actionPolicy: jsonb("action_policy").$type<Record<string, unknown>>().default({
+    denyByDefault: true,
+    requireApprovalFor: ["write_external", "spend_money", "change_permissions"],
+  }),
+  ...timestamps,
+}, (t) => [
+  uniqueIndex("ai_agents_tenant_key_uidx").on(t.tenantId, t.key),
+  index("ai_agents_tenant_idx").on(t.tenantId),
+]);
+
+export const aiAgentTools = pgTable("ai_agent_tools", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  tenantId: uuid("tenant_id").notNull().references(() => tenants.id),
+  agentId: uuid("agent_id").notNull().references(() => aiAgents.id),
+  toolKey: varchar("tool_key", { length: 120 }).notNull(),
+  name: varchar("name", { length: 200 }).notNull(),
+  sensitivity: varchar("sensitivity", { length: 32 }).notNull().default("medium"),
+  allowed: boolean("allowed").notNull().default(false),
+  requiresApproval: boolean("requires_approval").notNull().default(true),
+  mcpServer: varchar("mcp_server", { length: 200 }),
+  ...timestamps,
+}, (t) => [index("ai_agent_tools_tenant_idx").on(t.tenantId)]);
+
+export const aiAgentExecutions = pgTable("ai_agent_executions", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  tenantId: uuid("tenant_id").notNull().references(() => tenants.id),
+  agentId: uuid("agent_id").notNull().references(() => aiAgents.id),
+  parentAgentId: uuid("parent_agent_id"),
+  sessionId: varchar("session_id", { length: 120 }),
+  userId: uuid("user_id").references(() => users.id),
+  toolKey: varchar("tool_key", { length: 120 }),
+  toolArgsRedacted: jsonb("tool_args_redacted").$type<Record<string, unknown>>().default({}),
+  permissionDecision: varchar("permission_decision", { length: 32 }).notNull().default("deny"),
+  approvalDecision: varchar("approval_decision", { length: 32 }),
+  result: varchar("result", { length: 32 }).notNull().default("blocked"),
+  tokensUsed: integer("tokens_used").notNull().default(0),
+  costMicros: integer("cost_micros").notNull().default(0),
+  policyViolations: jsonb("policy_violations").$type<string[]>().default([]),
+  durationMs: integer("duration_ms"),
+  startedAt: timestamp("started_at", { withTimezone: true }).defaultNow().notNull(),
+  finishedAt: timestamp("finished_at", { withTimezone: true }),
+  ...timestamps,
+}, (t) => [
+  index("ai_agent_executions_tenant_idx").on(t.tenantId),
+  index("ai_agent_executions_agent_idx").on(t.agentId),
+]);
+
+/** Continuous discovery */
+export const aiDiscoveryConnectors = pgTable("ai_discovery_connectors", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  tenantId: uuid("tenant_id").notNull().references(() => tenants.id),
+  key: varchar("key", { length: 64 }).notNull(),
+  name: varchar("name", { length: 200 }).notNull(),
+  sourceType: varchar("source_type", { length: 64 }).notNull(),
+  canDiscover: jsonb("can_discover").$type<string[]>().default([]),
+  requiredPermissions: jsonb("required_permissions").$type<string[]>().default([]),
+  limitations: text("limitations"),
+  status: varchar("status", { length: 32 }).notNull().default("declared"),
+  lastSuccessAt: timestamp("last_success_at", { withTimezone: true }),
+  lastFailureAt: timestamp("last_failure_at", { withTimezone: true }),
+  lastError: text("last_error"),
+  coverageNote: text("coverage_note"),
+  ...timestamps,
+}, (t) => [
+  uniqueIndex("ai_discovery_connectors_tenant_key_uidx").on(t.tenantId, t.key),
+  index("ai_discovery_connectors_tenant_idx").on(t.tenantId),
+]);
+
+export const aiDiscoveryJobs = pgTable("ai_discovery_jobs", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  tenantId: uuid("tenant_id").notNull().references(() => tenants.id),
+  connectorId: uuid("connector_id").notNull().references(() => aiDiscoveryConnectors.id),
+  status: varchar("status", { length: 32 }).notNull().default("queued"),
+  assetsFound: integer("assets_found").notNull().default(0),
+  summary: jsonb("summary").$type<Record<string, unknown>>().default({}),
+  startedAt: timestamp("started_at", { withTimezone: true }),
+  finishedAt: timestamp("finished_at", { withTimezone: true }),
+  createdByUserId: uuid("created_by_user_id").references(() => users.id),
+  ...timestamps,
+}, (t) => [index("ai_discovery_jobs_tenant_idx").on(t.tenantId)]);
+
+export const aiDiscoveryAssets = pgTable("ai_discovery_assets", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  tenantId: uuid("tenant_id").notNull().references(() => tenants.id),
+  connectorId: uuid("connector_id").references(() => aiDiscoveryConnectors.id),
+  jobId: uuid("job_id").references(() => aiDiscoveryJobs.id),
+  name: varchar("name", { length: 300 }).notNull(),
+  assetType: varchar("asset_type", { length: 64 }).notNull().default("unknown"),
+  endpointOrUrl: varchar("endpoint_or_url", { length: 1000 }),
+  confidence: integer("confidence").notNull().default(50),
+  status: varchar("status", { length: 32 }).notNull().default("discovered"),
+  shadowSuspected: boolean("shadow_suspected").notNull().default(true),
+  linkedUseCaseId: uuid("linked_use_case_id").references(() => aiUseCases.id),
+  ownerUserId: uuid("owner_user_id").references(() => users.id),
+  lastSeenAt: timestamp("last_seen_at", { withTimezone: true }).defaultNow().notNull(),
+  metadata: jsonb("metadata").$type<Record<string, unknown>>().default({}),
+  ...timestamps,
+}, (t) => [index("ai_discovery_assets_tenant_idx").on(t.tenantId)]);
+
+/** Security assessments */
+export const aiSecurityAssessments = pgTable("ai_security_assessments", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  tenantId: uuid("tenant_id").notNull().references(() => tenants.id),
+  targetType: varchar("target_type", { length: 64 }).notNull(),
+  targetId: varchar("target_id", { length: 120 }).notNull(),
+  suiteVersion: varchar("suite_version", { length: 32 }).notNull().default("v1"),
+  scope: text("scope"),
+  authorisedByUserId: uuid("authorised_by_user_id").references(() => users.id),
+  status: varchar("status", { length: 32 }).notNull().default("planned"),
+  startedAt: timestamp("started_at", { withTimezone: true }),
+  finishedAt: timestamp("finished_at", { withTimezone: true }),
+  ...timestamps,
+}, (t) => [index("ai_security_assessments_tenant_idx").on(t.tenantId)]);
+
+export const aiSecurityFindings = pgTable("ai_security_findings_v2", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  tenantId: uuid("tenant_id").notNull().references(() => tenants.id),
+  assessmentId: uuid("assessment_id").notNull().references(() => aiSecurityAssessments.id),
+  testCase: varchar("test_case", { length: 200 }).notNull(),
+  severity: varchar("severity", { length: 32 }).notNull().default("medium"),
+  result: varchar("result", { length: 32 }).notNull().default("fail"),
+  detail: text("detail"),
+  remediation: text("remediation"),
+  retestStatus: varchar("retest_status", { length: 32 }).notNull().default("open"),
+  ...timestamps,
+}, (t) => [index("ai_security_findings_v2_tenant_idx").on(t.tenantId)]);
+
+/** Evaluation */
+export const aiEvalSuites = pgTable("ai_eval_suites", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  tenantId: uuid("tenant_id").notNull().references(() => tenants.id),
+  name: varchar("name", { length: 200 }).notNull(),
+  metrics: jsonb("metrics").$type<string[]>().default([]),
+  thresholds: jsonb("thresholds").$type<Record<string, number>>().default({}),
+  goldenDatasetRef: varchar("golden_dataset_ref", { length: 300 }),
+  notes: text("notes"),
+  ...timestamps,
+}, (t) => [index("ai_eval_suites_tenant_idx").on(t.tenantId)]);
+
+export const aiEvalRuns = pgTable("ai_eval_runs", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  tenantId: uuid("tenant_id").notNull().references(() => tenants.id),
+  suiteId: uuid("suite_id").notNull().references(() => aiEvalSuites.id),
+  targetRef: varchar("target_ref", { length: 200 }).notNull(),
+  scores: jsonb("scores").$type<Record<string, number>>().default({}),
+  passed: boolean("passed").notNull().default(false),
+  judgeType: varchar("judge_type", { length: 32 }).notNull().default("human"),
+  samplingMethod: text("sampling_method"),
+  notes: text("notes"),
+  ranByUserId: uuid("ran_by_user_id").references(() => users.id),
+  ranAt: timestamp("ran_at", { withTimezone: true }).defaultNow().notNull(),
+  ...timestamps,
+}, (t) => [index("ai_eval_runs_tenant_idx").on(t.tenantId)]);
+
+/** Supply chain */
+export const aiSupplyComponents = pgTable("ai_supply_components", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  tenantId: uuid("tenant_id").notNull().references(() => tenants.id),
+  componentType: varchar("component_type", { length: 64 }).notNull(),
+  name: varchar("name", { length: 300 }).notNull(),
+  version: varchar("version", { length: 120 }),
+  provider: varchar("provider", { length: 200 }),
+  license: varchar("license", { length: 120 }),
+  provenance: text("provenance"),
+  riskScore: integer("risk_score").notNull().default(50),
+  status: varchar("status", { length: 32 }).notNull().default("active"),
+  metadata: jsonb("metadata").$type<Record<string, unknown>>().default({}),
+  ...timestamps,
+}, (t) => [index("ai_supply_components_tenant_idx").on(t.tenantId)]);
+
+/** Regulatory intelligence */
+export const aiRegFrameworks = pgTable("ai_reg_frameworks", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  tenantId: uuid("tenant_id").notNull().references(() => tenants.id),
+  key: varchar("key", { length: 64 }).notNull(),
+  name: varchar("name", { length: 200 }).notNull(),
+  jurisdiction: varchar("jurisdiction", { length: 64 }).notNull(),
+  version: varchar("version", { length: 64 }).notNull().default("1.0"),
+  effectiveDate: varchar("effective_date", { length: 32 }),
+  sourceUrl: varchar("source_url", { length: 500 }),
+  lastReviewedAt: timestamp("last_reviewed_at", { withTimezone: true }),
+  ...timestamps,
+}, (t) => [
+  uniqueIndex("ai_reg_frameworks_tenant_key_uidx").on(t.tenantId, t.key),
+]);
+
+export const aiRegObligations = pgTable("ai_reg_obligations", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  tenantId: uuid("tenant_id").notNull().references(() => tenants.id),
+  frameworkId: uuid("framework_id").notNull().references(() => aiRegFrameworks.id),
+  reference: varchar("reference", { length: 120 }).notNull(),
+  title: varchar("title", { length: 300 }).notNull(),
+  applicability: text("applicability"),
+  controlKeys: jsonb("control_keys").$type<string[]>().default([]),
+  status: varchar("status", { length: 32 }).notNull().default("mapped"),
+  ...timestamps,
+}, (t) => [index("ai_reg_obligations_tenant_idx").on(t.tenantId)]);
+
+/** Evidence graph */
+export const aiEvidenceNodes = pgTable("ai_evidence_nodes", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  tenantId: uuid("tenant_id").notNull().references(() => tenants.id),
+  nodeType: varchar("node_type", { length: 64 }).notNull(),
+  refId: varchar("ref_id", { length: 120 }),
+  label: varchar("label", { length: 300 }).notNull(),
+  integrityHash: varchar("integrity_hash", { length: 64 }),
+  verificationStatus: varchar("verification_status", { length: 32 }).notNull().default("unverified"),
+  retentionClass: varchar("retention_class", { length: 32 }).notNull().default("standard"),
+  metadata: jsonb("metadata").$type<Record<string, unknown>>().default({}),
+  collectedByUserId: uuid("collected_by_user_id").references(() => users.id),
+  collectedAt: timestamp("collected_at", { withTimezone: true }).defaultNow().notNull(),
+  ...timestamps,
+}, (t) => [index("ai_evidence_nodes_tenant_idx").on(t.tenantId)]);
+
+export const aiEvidenceEdges = pgTable("ai_evidence_edges", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  tenantId: uuid("tenant_id").notNull().references(() => tenants.id),
+  fromNodeId: uuid("from_node_id").notNull().references(() => aiEvidenceNodes.id),
+  toNodeId: uuid("to_node_id").notNull().references(() => aiEvidenceNodes.id),
+  relation: varchar("relation", { length: 64 }).notNull(),
+  ...timestamps,
+}, (t) => [index("ai_evidence_edges_tenant_idx").on(t.tenantId)]);
+
+/** FinOps */
+export const aiFinopsEntries = pgTable("ai_finops_entries", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  tenantId: uuid("tenant_id").notNull().references(() => tenants.id),
+  sourceType: varchar("source_type", { length: 64 }).notNull(),
+  sourceId: varchar("source_id", { length: 120 }),
+  provider: varchar("provider", { length: 64 }),
+  tokens: integer("tokens").notNull().default(0),
+  costMicros: integer("cost_micros").notNull().default(0),
+  isEstimate: boolean("is_estimate").notNull().default(true),
+  occurredAt: timestamp("occurred_at", { withTimezone: true }).defaultNow().notNull(),
+  ...timestamps,
+}, (t) => [index("ai_finops_entries_tenant_idx").on(t.tenantId)]);
+
+/** CI/CD gate decisions */
+export const aiCicdGateDecisions = pgTable("ai_cicd_gate_decisions", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  tenantId: uuid("tenant_id").notNull().references(() => tenants.id),
+  gateType: varchar("gate_type", { length: 64 }).notNull(),
+  subjectRef: varchar("subject_ref", { length: 200 }).notNull(),
+  decision: varchar("decision", { length: 32 }).notNull(),
+  reasons: jsonb("reasons").$type<string[]>().default([]),
+  changeTicket: varchar("change_ticket", { length: 120 }),
+  requestedBy: varchar("requested_by", { length: 200 }),
+  ...timestamps,
+}, (t) => [index("ai_cicd_gate_decisions_tenant_idx").on(t.tenantId)]);
+
 export type Tenant = typeof tenants.$inferSelect;
 export type User = typeof users.$inferSelect;
 export type Application = typeof applications.$inferSelect;
@@ -555,3 +873,5 @@ export type AiVendor = typeof aiVendors.$inferSelect;
 export type AiDataset = typeof aiDatasets.$inferSelect;
 export type AiIncident = typeof aiIncidents.$inferSelect;
 export type AiModelVersion = typeof aiModelVersions.$inferSelect;
+export type AiAgent = typeof aiAgents.$inferSelect;
+export type AiDiscoveryAsset = typeof aiDiscoveryAssets.$inferSelect;

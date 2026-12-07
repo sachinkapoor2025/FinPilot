@@ -1,5 +1,20 @@
 # Release notes
 
+## 0.6.0 — AI Governance 2.0 (agent plane, discovery, gates)
+
+### Added
+- Migration `0007`: control definitions/tests, agents/tools/executions, discovery connectors/jobs/assets, security assessments/findings, eval suites/runs, supply components, regulatory frameworks/obligations, evidence graph, FinOps entries, CI/CD gate decisions, incident forensics columns
+- APIs under `/api/v1/ai-governance/*` for overview KPIs, agents (deny-by-default execute, kill), discovery, security, eval, supply chain, regulatory, evidence, cicd, finops
+- UI modules + AppShell nav + subnav for Agents, Discovery, Controls, Security, Eval, Supply, Regulatory, Evidence, CI/CD, FinOps
+- Agent policy unit tests; GitHub Actions gate example (`docs/examples/github-actions-ai-gov-gate.yml`)
+- Docs: `AI_GOVERNANCE_2_IMPLEMENTATION_MAP.md`, `AI_GOVERNANCE_2_ACCEPTANCE.md`
+
+### Guards / honesty
+- Sensitive agent tools denied unless human approval ticket ≠ actor
+- Security assessments require `authorised: true` + scope
+- Empty discovery ≠ “no shadow AI”; Built ≠ control Pass
+- No new AWS resource types in this release
+
 ## 0.5.8 — Board-ready AI governance evidence report
 
 ### Changed

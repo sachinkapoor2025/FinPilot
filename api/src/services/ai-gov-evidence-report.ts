@@ -176,7 +176,7 @@ export function buildAiGovEvidenceHtml(input: EvidenceReportInput): string {
         <td class="num">${c.id}</td>
         <td>${esc(c.category)}</td>
         <td>${esc(c.title)}</td>
-        <td class="ok">Built · scanned</td>
+        <td class="ok">Built · catalogue (effectiveness requires control test)</td>
         <td class="muted">${esc(c.marketStruggle.slice(0, 120))}${c.marketStruggle.length > 120 ? "…" : ""}</td>
       </tr>`,
   ).join("");
@@ -347,7 +347,8 @@ export function buildAiGovEvidenceHtml(input: EvidenceReportInput): string {
     <div class="callout">
       <strong>Assurance statement.</strong> FinPilot AI assists are suggestion-only.
       No auto-SAR, auto credit decision, or auto claims settlement. Kill switch and dual-control
-      SoD are enforceable at runtime. This pack is for exams / internal audit / board packs.
+      SoD are enforceable at runtime. Catalogue &quot;Built&quot; means capability exists — not that a control
+      test passed. This pack is an assurance artefact, not a certification or legal filing.
     </div>
 
     <h2>1. Executive dashboard</h2>
