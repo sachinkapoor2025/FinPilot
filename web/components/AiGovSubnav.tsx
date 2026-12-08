@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 const LINKS = [
-  { href: "/app/ai-governance/", label: "Overview" },
+  { href: "/app/ai-governance/", label: "AI Governance" },
   { href: "/app/ai-governance/agents/", label: "Agents" },
   { href: "/app/ai-governance/discovery/", label: "Discovery" },
   { href: "/app/ai-governance/controls/", label: "Controls" },
