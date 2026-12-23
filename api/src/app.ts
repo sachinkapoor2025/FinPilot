@@ -23,6 +23,7 @@ import { complianceRoutes } from "./routes/compliance.js";
 import { playbookRoutes } from "./routes/playbooks.js";
 import { governanceBuilderRoutes } from "./modules/governance-builder/routes.js";
 import { requireAuth } from "./middleware/auth.js";
+import { rateLimit } from "./middleware/rate-limit.js";
 import {
   attachEntitlements,
   requirePack,
@@ -55,6 +56,8 @@ export function createApp() {
       allowMethods: ["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
     }),
   );
+
+  app.use("*", rateLimit());
 
   const healthBody = () => ({
     ok: true,

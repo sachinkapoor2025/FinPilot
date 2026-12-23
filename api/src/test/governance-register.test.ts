@@ -143,6 +143,29 @@ describe.runIf(Boolean(process.env.RUN_DB_TESTS))("risk, policy, control and evi
     expect((await call("POST", gb("/evidence"), tokenA, upload("a.pdf", "x", { title: "Bad" }))).status).toBe(400);
   });
 
+  it("stops self-approval once someone else could approve", async () => {
+    const made = await call("POST", gb("/policies"), tokenA, { type: "security" });
+    const move = (action: string, token: string) =>
+      call("POST", gb(`/policies/${made.json.data.id}/transition`), token, { action });
+    await call("POST", "/api/v1/users/invite", tokenA, {
+      email: `manager@rga${run}.test`, displayName: "Manager", password: "SecurePass123!", roleKey: "ai_governance_officer",
+    });
+    const manager = (await call("POST", "/api/v1/auth/login", undefined, {
+      tenantSlug: `rga${run}`, email: `manager@rga${run}.test`, password: "SecurePass123!",
+    })).json.data.token;
+
+    await move("submit", tokenA);
+    expect((await move("approve", tokenA)).json.error.code).toBe("second_person_required");
+    expect((await move("approve", manager)).status).toBe(200);
+
+    const item = (await call("POST", gb("/evidence"), tokenA, upload("own.txt", "mine", { title: "Own upload" }))).json.data;
+    const accept = (token: string) => call("PATCH", gb(`/evidence/${item.id}`), token, { status: "accepted" });
+    expect((await accept(tokenA)).json.error.code).toBe("second_person_required");
+    expect((await accept(manager)).status).toBe(200);
+    const relinked = await call("PATCH", gb(`/evidence/${item.id}`), tokenA, { controlIds: [controlId], status: "accepted" });
+    expect(relinked.json.data.status).toBe("submitted");
+  });
+
   it("creates draft policies and preserves every version", async () => {
     const made = await call("POST", gb("/policies"), tokenA, { type: "privacy" });
     expect(made.json.data).toMatchObject({ status: "draft", version: 1 });

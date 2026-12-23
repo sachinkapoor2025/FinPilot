@@ -12,6 +12,7 @@ import type {
 } from "./register-schemas.js";
 import { isTenantUser } from "./repository.js";
 import { DEFAULT_SCORING, scoreRisk, type ScoringConfig } from "./risk-scoring.js";
+import { EVIDENCE_REVIEWERS, hasOtherApprover } from "./second-person.js";
 import type { Actor } from "./service.js";
 
 export class RuleError extends Error {
@@ -257,14 +258,27 @@ export async function updateEvidence(actor: Actor, id: string, input: EvidenceUp
   if (!before) return null;
   await assertOwner(actor, input.ownerUserId);
   await assertControls(actor, input.controlIds ?? []);
-  const reviewed = input.status && input.status !== before.status;
+  const file = await repo.findEvidenceFile(actor.tenantId, id, before.currentVersion);
+  const ownUpload = file?.uploadedByUserId === actor.userId;
+  const blocked = ownUpload && (await hasOtherApprover(actor.tenantId, [actor.userId], EVIDENCE_REVIEWERS));
+  const accepting = input.status === "accepted" && before.status !== "accepted";
+  if (accepting && blocked) {
+    throw new RuleError("second_person_required", "Someone else must accept evidence you uploaded");
+  }
+  // Attaching accepted evidence to more controls is a new claim, so it needs review again.
+  const relinked = before.status === "accepted" && (input.status ?? "accepted") === "accepted" &&
+    Boolean(input.controlIds?.some((c) => !before.controlIds.includes(c)));
+  const status = relinked && blocked ? "submitted" : input.status;
+  const reviewed = status && status !== before.status;
   const row = await repo.updateEvidence(actor.tenantId, id, {
     ...input,
-    ...(reviewed ? { reviewedByUserId: input.status === "submitted" ? null : actor.userId } : {}),
+    ...(status ? { status } : {}),
+    ...(reviewed ? { reviewedByUserId: status === "submitted" ? null : actor.userId } : {}),
   });
   await audit(actor, "governance.evidence.update", "evidence", id, {
     status: { from: before.status, to: row.status },
     fields: Object.keys(input),
+    selfApproved: Boolean(ownUpload && row.status === "accepted" && (accepting || relinked)),
   });
   await recheckControls(actor, before.controlIds);
   return row;

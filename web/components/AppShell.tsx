@@ -74,6 +74,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
   const [email, setEmail] = useState<string | null>(null);
   const [ent, setEnt] = useState<Entitlements | null>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
 
   useEffect(() => {
     const session = getSession();
@@ -109,8 +110,23 @@ export function AppShell({ children }: { children: ReactNode }) {
   const nav = visibleNav(ent);
 
   return (
-    <div className="mx-auto flex min-h-full w-full max-w-6xl gap-8 px-6 py-8">
-      <aside className="hidden w-56 shrink-0 md:block">
+    <div className="mx-auto flex min-h-full w-full max-w-6xl flex-col gap-6 px-4 py-6 md:flex-row md:gap-8 md:px-6 md:py-8">
+      <div className="flex items-center justify-between md:hidden">
+        <span className="text-lg" style={{ fontFamily: "var(--font-display)" }}>
+          FinPilot<span style={{ color: "var(--accent)" }}> AI</span>
+        </span>
+        <button
+          type="button"
+          className="rounded-md border px-3 py-2 text-sm"
+          style={{ borderColor: "var(--line)" }}
+          aria-expanded={menuOpen}
+          aria-controls="app-menu"
+          onClick={() => setMenuOpen((open) => !open)}
+        >
+          {menuOpen ? "Close menu" : "Menu"}
+        </button>
+      </div>
+      <aside id="app-menu" className={`${menuOpen ? "block" : "hidden"} shrink-0 md:block md:w-56`}>
         <Link href="/" className="text-lg" style={{ fontFamily: "var(--font-display)" }}>
           FinPilot<span style={{ color: "var(--accent)" }}> AI</span>
         </Link>
@@ -135,6 +151,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               <Link
                 key={item.href}
                 href={item.href}
+                onClick={() => setMenuOpen(false)}
                 className="block rounded-md px-3 py-2"
                 style={{
                   background: active ? "rgba(61,214,198,0.12)" : "transparent",

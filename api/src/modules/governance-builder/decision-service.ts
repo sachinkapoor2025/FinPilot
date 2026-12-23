@@ -9,6 +9,7 @@ import { getDb } from "../../lib/db.js";
 import * as repo from "./register-repository.js";
 import { createControl, createPolicy, createRisk, RuleError, updateControl } from "./register-service.js";
 import type { PolicyType } from "./register-schemas.js";
+import { hasOtherApprover, POLICY_APPROVERS } from "./second-person.js";
 import type { Actor } from "./service.js";
 
 type Recommendation = typeof govRecommendations.$inferSelect;
@@ -136,8 +137,20 @@ export async function transitionPolicy(actor: Actor, id: string, action: PolicyA
   if (!from.includes(before.status)) {
     throw new RuleError("invalid_transition", `Cannot ${action} a policy that is ${before.status.replace("_", " ")}`);
   }
+  let selfApproved = false;
+  if (action === "approve") {
+    const [latest] = await repo.listPolicyVersions(actor.tenantId, id);
+    const authors = [before.submittedByUserId, latest?.createdByUserId ?? null];
+    if (authors.includes(actor.userId)) {
+      if (await hasOtherApprover(actor.tenantId, authors, POLICY_APPROVERS)) {
+        throw new RuleError("second_person_required", "Someone else must approve a policy you wrote or submitted");
+      }
+      selfApproved = true;
+    }
+  }
   const extra =
-    action === "approve" ? { approvedByUserId: actor.userId, approvedAt: new Date(), approvedVersion: before.version }
+    action === "submit" ? { submittedByUserId: actor.userId }
+    : action === "approve" ? { approvedByUserId: actor.userId, approvedAt: new Date(), approvedVersion: before.version }
     : action === "publish" ? { publishedAt: new Date(), publishedVersion: before.version }
     : {};
   // Matching on status and version means nobody can approve text that changed underneath them.
@@ -155,7 +168,7 @@ export async function transitionPolicy(actor: Actor, id: string, action: PolicyA
     action: `governance.policy.${action}`,
     resourceType: "policy",
     resourceId: id,
-    detail: { from: before.status, to, version: row.version, note },
+    detail: { from: before.status, to, version: row.version, note, selfApproved },
   });
   return row;
 }

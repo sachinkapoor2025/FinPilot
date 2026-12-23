@@ -80,7 +80,7 @@ Regenerate with `python3 scripts/build-framework-catalog.py <saved AIRC core pag
 - **Controls:** `implemented` requires accepted evidence. If that evidence is rejected, unlinked or replaced by a new version, the control drops to `needs_improvement`.
 - **Policies:** one per type, from FinPilot templates. Every save creates an immutable version. 
 - **Evidence:** 5 MB max, extension allow-list plus content signature, SHA-256, download as attachment. Stored in `api/.data/evidence` (override `EVIDENCE_DIR`). The interface is ready for S3; on Lambda uploads return 503 until it exists.
-- **Not yet:** virus scanning, and separation of duties (an uploader can accept their own evidence).
+- **Not yet:** virus scanning.
 
 API: `/risks`, `/risk-scoring`, `/controls`, `/controls/propose`, `/policies`, `/evidence`, `/evidence/:id/files[/:version]`.
 
@@ -101,7 +101,7 @@ API: `GET /agent/status` · `GET|POST /assessments` · `GET /assessments/:id`.
 - Recommendations are approved or rejected by a person. Approval creates the risk, control or policy, or links to an equivalent one. Each decision records who, when and why.
 - Risk Managers can decide risk and control recommendations; policy decisions need a Governance Manager or admin.
 - Policy lifecycle: draft → under review → approved → published → archived. Only approved text can be published. Editing returns a policy to draft; the published version number and every version stay on record.
-- **Not enforced:** the same person can submit and approve.
+- **Second person:** you cannot approve a policy you wrote or submitted, or accept evidence you uploaded, while another active approver exists. A single-approver organisation can, and the audit entry records `selfApproved`. Approving agent recommendations is not restricted: the agent is the author.
 
 API: `POST /recommendations/decide`, `POST /policies/:id/transition`.
 
@@ -116,6 +116,10 @@ API: `POST /recommendations/decide`, `POST /policies/:id/transition`.
 - `takeChallengeSnapshot` reads the registers directly, so a challenger does not inherit Agent 1's conclusions.
 - Findings cannot approve or change records. A remediation starts as `pending_approval`.
 - **To build later:** the challenger, its own credentials and database role, endpoints and UI for findings, the human approval step for remediations, and retest.
+
+## Rate limiting
+
+Per client IP, per minute: 20 sign-in attempts (login, register, MFA) and 600 requests overall (`AUTH_RATE_LIMIT_PER_MINUTE`, `RATE_LIMIT_PER_MINUTE`). This applies to the whole FinPilot API. Counts are in memory, so each Lambda instance counts separately; use API Gateway throttling or WAF for a strict limit.
 
 ## Run locally
 
@@ -133,6 +137,5 @@ Tests: `RUN_DB_TESTS=1 DATABASE_URL=... npm test`
 
 ## Known limits of M1
 
-- No API rate limiting yet (required by the spec; not present anywhere in FinPilot today).
 - Inventory facts are user-provided and not verified.
 - The existing AI use-case register and this inventory are separate lists; `useCaseId` can link them through the API only.

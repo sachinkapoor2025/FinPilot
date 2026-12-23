@@ -965,6 +965,7 @@ export const govPolicies = pgTable("gov_policies", {
   version: integer("version").notNull().default(1),
   status: varchar("status", { length: 16 }).notNull().default("draft"),
   ownerUserId: uuid("owner_user_id").references(() => users.id),
+  submittedByUserId: uuid("submitted_by_user_id").references(() => users.id),
   approvedByUserId: uuid("approved_by_user_id").references(() => users.id),
   approvedAt: timestamp("approved_at", { withTimezone: true }),
   approvedVersion: integer("approved_version"),
