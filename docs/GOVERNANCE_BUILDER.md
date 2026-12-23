@@ -35,8 +35,8 @@ Later milestones add `api/src/lib/ai/` (provider abstraction) and `api/src/lib/s
 | M4 | Policies, controls, evidence upload | Done |
 | M5 | Agent 1 assessment workflow | Done |
 | M6 | Human approval and policy lifecycle | Done |
-| M7 | Builder dashboard | Next |
-| M8 | Interfaces for Agent 2 (challenger not built) | Planned |
+| M7 | Builder dashboard | Done |
+| M8 | Interfaces for Agent 2 (challenger not built) | Next |
 
 ## Roles
 
@@ -104,6 +104,10 @@ API: `GET /agent/status` · `GET|POST /assessments` · `GET /assessments/:id`.
 - **Not enforced:** the same person can submit and approve.
 
 API: `POST /recommendations/decide`, `POST /policies/:id/transition`.
+
+## Dashboard
+
+`GET /dashboard` counts the organisation's own records. Active assessments are those with pending recommendations. Controls awaiting evidence are applicable controls with no accepted evidence. Recent activity is shown to admins, auditors, compliance officers and Governance Managers, and contains only `governance.*` events.
 
 ## Run locally
 

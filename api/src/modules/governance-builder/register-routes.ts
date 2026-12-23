@@ -5,6 +5,7 @@ import { z } from "zod";
 import { fail, ok } from "../../lib/http.js";
 import { getFileStorage } from "../../lib/storage/index.js";
 import { requireAuth, requireRoles, type AuthVariables } from "../../middleware/auth.js";
+import { getDashboard } from "./dashboard-service.js";
 import * as decisions from "./decision-service.js";
 import * as agent from "./agent-service.js";
 import * as schemas from "./register-schemas.js";
@@ -180,3 +181,5 @@ registerRoutes.post("/policies/:id/transition", canGovern, (c) => {
     decisions.transitionPolicy(actorOf(c), id, input.action, input.note || null),
   );
 });
+
+registerRoutes.get("/dashboard", async (c) => ok(c, await getDashboard(actorOf(c), c.get("auth").roles)));

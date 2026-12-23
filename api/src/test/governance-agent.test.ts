@@ -153,6 +153,17 @@ describe.runIf(Boolean(process.env.RUN_DB_TESTS))("Agent 1 API", () => {
     expect((await move("publish")).status).toBe(400);
   });
 
+  it("reports counts from the organisation's own records only", async () => {
+    const mine = (await call("GET", `${gb}/dashboard`, tokenA)).json.data;
+    expect(mine).toMatchObject({ aiSystems: 1, openRisks: 1, totalControls: 1, implementedControls: 0, controlsAwaitingEvidence: 1 });
+    expect(mine.draftPolicies).toBe(1);
+    expect(mine.pendingApprovals.recommendations).toBeGreaterThan(0);
+    expect(mine.recentActivity.length).toBeGreaterThan(0);
+    const other = (await call("GET", `${gb}/dashboard`, tokenB)).json.data;
+    expect(other).toMatchObject({ aiSystems: 0, openRisks: 0, totalControls: 0, activeAssessments: 0, recentActivity: [] });
+    expect((await call("GET", `${gb}/dashboard`)).status).toBe(401);
+  });
+
   it("limits how often it can run", async () => {
     setAiProvider(null);
     await runAgent(false);

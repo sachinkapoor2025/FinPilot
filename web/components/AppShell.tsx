@@ -29,6 +29,7 @@ const ALL_NAV: NavItem[] = [
   { href: "/app/data/", label: "Data Governance", suite: "finance", pack: "scans" },
   { href: "/app/ops/", label: "IT Operations", suite: "finance", pack: "scans" },
   { href: "/app/ai-governance/", label: "AI Governance", suite: "ai_governance" },
+  { href: "/app/governance-builder/", label: "Governance Overview", suite: "ai_governance" },
   { href: "/app/governance-builder/organisation/", label: "Organisation Profile", suite: "ai_governance" },
   { href: "/app/governance-builder/systems/", label: "AI System Inventory", suite: "ai_governance" },
   { href: "/app/governance-builder/frameworks/", label: "Governance Frameworks", suite: "ai_governance" },
@@ -127,8 +128,8 @@ export function AppShell({ children }: { children: ReactNode }) {
         <nav className="mt-8 space-y-1 text-sm">
           {nav.map((item) => {
             const active =
-              item.href === "/app/"
-                ? pathname === "/app" || pathname === "/app/"
+              item.href === "/app/" || item.href === "/app/governance-builder/"
+                ? pathname === item.href || pathname === item.href.replace(/\/$/, "")
                 : Boolean(pathname?.startsWith(item.href.replace(/\/$/, "")));
             return (
               <Link
