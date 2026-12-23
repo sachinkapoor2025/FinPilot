@@ -92,6 +92,13 @@
       "when": 1797400000000,
       "tag": "0012_governance_approvals",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1797500000000,
+      "tag": "0013_governance_agent2_records",
+      "breakpoints": true
     }
   ]
 }

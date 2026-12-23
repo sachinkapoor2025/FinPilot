@@ -36,7 +36,7 @@ Later milestones add `api/src/lib/ai/` (provider abstraction) and `api/src/lib/s
 | M5 | Agent 1 assessment workflow | Done |
 | M6 | Human approval and policy lifecycle | Done |
 | M7 | Builder dashboard | Done |
-| M8 | Interfaces for Agent 2 (challenger not built) | Next |
+| M8 | Interfaces for Agent 2 (challenger not built) | Done |
 
 ## Roles
 
@@ -108,6 +108,14 @@ API: `POST /recommendations/decide`, `POST /policies/:id/transition`.
 ## Dashboard
 
 `GET /dashboard` counts the organisation's own records. Active assessments are those with pending recommendations. Controls awaiting evidence are applicable controls with no accepted evidence. Recent activity is shown to admins, auditors, compliance officers and Governance Managers, and contains only `governance.*` events.
+
+## Agent 2 readiness (challenger not built)
+
+- Contracts in `agent-contracts.ts`: execution, message, finding, control evaluation, remediation proposal, verification result, and the `ChallengerAgent` interface. The assessment is `gov_assessments`.
+- Every Agent 1 run stores its input snapshot and SHA-256. Executions, messages, evaluations and verifications are append-only (database triggers).
+- `takeChallengeSnapshot` reads the registers directly, so a challenger does not inherit Agent 1's conclusions.
+- Findings cannot approve or change records. A remediation starts as `pending_approval`.
+- **To build later:** the challenger, its own credentials and database role, endpoints and UI for findings, the human approval step for remediations, and retest.
 
 ## Run locally
 

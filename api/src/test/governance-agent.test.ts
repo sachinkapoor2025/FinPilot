@@ -2,6 +2,11 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createApp } from "../app.js";
 import { setAiProvider } from "../lib/ai/provider.js";
 import { resetDbCache } from "../lib/db.js";
+import { govAgentExecutions } from "@finpilot/db";
+import { eq } from "drizzle-orm";
+import { getDb } from "../lib/db.js";
+import { controlEvaluationSchema, governanceFindingSchema } from "../modules/governance-builder/agent-contracts.js";
+import { takeChallengeSnapshot } from "../modules/governance-builder/challenge-snapshot.js";
 import { buildPrompt, requestAdvice } from "../modules/governance-builder/agent-llm.js";
 import { buildAssessment, type AgentInput } from "../modules/governance-builder/agent-pipeline.js";
 import { findFramework } from "../modules/governance-builder/framework-catalog.js";
@@ -54,6 +59,22 @@ describe("Agent 1 rules", () => {
     expect(advice.additionalRisks[0]).toMatchObject({ refs: [] });
     expect(advice.additionalRisks[0]).not.toHaveProperty("likelihood");
     await expect(requestAdvice(fake({ summary: 1 }), input)).rejects.toThrow("format");
+  });
+});
+
+describe("Agent 2 contracts", () => {
+  const uuid = "3f8b6c1e-2a4d-4c8e-9b1a-7d5e6f4a3b2c";
+
+  it("cannot call a control effective without evidence", () => {
+    const evaluation = { executionId: uuid, controlId: uuid, reasoning: "x", evidenceIds: [] };
+    expect(controlEvaluationSchema.safeParse({ ...evaluation, outcome: "effective" }).success).toBe(false);
+    expect(controlEvaluationSchema.safeParse({ ...evaluation, outcome: "insufficient_evidence" }).success).toBe(true);
+  });
+
+  it("gives a finding no way to approve or set status", () => {
+    const finding = { executionId: uuid, subject: { type: "control", id: uuid }, severity: "high", title: "Gap", detail: "x" };
+    expect(governanceFindingSchema.safeParse(finding).success).toBe(true);
+    expect(governanceFindingSchema.safeParse({ ...finding, status: "resolved" }).success).toBe(false);
   });
 });
 
@@ -162,6 +183,25 @@ describe.runIf(Boolean(process.env.RUN_DB_TESTS))("Agent 1 API", () => {
     const other = (await call("GET", `${gb}/dashboard`, tokenB)).json.data;
     expect(other).toMatchObject({ aiSystems: 0, openRisks: 0, totalControls: 0, activeAssessments: 0, recentActivity: [] });
     expect((await call("GET", `${gb}/dashboard`)).status).toBe(401);
+  });
+
+  it("records each run immutably and gives a challenger its own view", async () => {
+    const list = (await call("GET", `${gb}/assessments`, tokenA)).json.data.items;
+    const full = (await call("GET", `${gb}/assessments/${list[0].id}`, tokenA)).json.data;
+    expect(full.executions).toHaveLength(1);
+    expect(full.executions[0]).toMatchObject({ agentRole: "builder" });
+    expect(full.executions[0].inputSha256).toHaveLength(64);
+
+    const row = eq(govAgentExecutions.id, full.executions[0].id);
+    const refused = { cause: { message: "gov_agent_executions is append-only" } };
+    await expect(getDb().update(govAgentExecutions).set({ agentName: "x" }).where(row)).rejects.toMatchObject(refused);
+    await expect(getDb().delete(govAgentExecutions).where(row)).rejects.toMatchObject(refused);
+
+    const [stored] = await getDb().select().from(govAgentExecutions).where(row);
+    const snapshot = await takeChallengeSnapshot(stored.tenantId, systemId);
+    expect(snapshot?.controls).toHaveLength(1);
+    expect(snapshot).not.toHaveProperty("gaps");
+    expect(await takeChallengeSnapshot("3f8b6c1e-2a4d-4c8e-9b1a-7d5e6f4a3b2c", systemId)).toBeNull();
   });
 
   it("limits how often it can run", async () => {

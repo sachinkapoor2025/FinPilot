@@ -1,9 +1,11 @@
 /** Runs Agent 1 and stores the result. It writes only assessments and pending recommendations. */
-import { govAssessments, govRecommendations } from "@finpilot/db";
+import { govAgentExecutions, govAssessments, govRecommendations } from "@finpilot/db";
+import { createHash } from "node:crypto";
 import { and, asc, desc, eq, gt, sql } from "drizzle-orm";
 import { getAiProvider } from "../../lib/ai/provider.js";
 import { writeAudit } from "../../lib/audit.js";
 import { getDb } from "../../lib/db.js";
+import { agentExecutionSchema } from "./agent-contracts.js";
 import { requestAdvice } from "./agent-llm.js";
 import { buildAssessment, type AgentInput } from "./agent-pipeline.js";
 import { findFramework } from "./framework-catalog.js";
@@ -83,6 +85,20 @@ export async function runAssessment(actor: Actor, aiSystemId: string, useAi: boo
         recommendations.map((r, position) => ({ ...r, position, tenantId: actor.tenantId, assessmentId: row.id })),
       );
     }
+    // Frameworks are versioned files, so their ids identify the content.
+    const inputSnapshot = JSON.parse(
+      JSON.stringify({ ...input, frameworks: input.frameworks.map((f) => f.id) }),
+    ) as Record<string, unknown>;
+    const execution = agentExecutionSchema.parse({
+      agentRole: "builder",
+      agentName: "AI Governance Architect",
+      mode: row.mode,
+      model: row.model,
+      assessmentId: row.id,
+      inputSnapshot,
+      inputSha256: createHash("sha256").update(JSON.stringify(inputSnapshot)).digest("hex"),
+    });
+    await tx.insert(govAgentExecutions).values({ ...execution, tenantId: actor.tenantId });
     return row;
   });
 
@@ -114,5 +130,9 @@ export async function getAssessment(actor: Actor, id: string) {
   const recommendations = await db.select().from(govRecommendations)
     .where(and(eq(govRecommendations.assessmentId, id), eq(govRecommendations.tenantId, actor.tenantId)))
     .orderBy(asc(govRecommendations.position));
-  return { ...row, recommendations };
+  const executions = await db.select({
+    id: govAgentExecutions.id, agentRole: govAgentExecutions.agentRole, inputSha256: govAgentExecutions.inputSha256,
+  }).from(govAgentExecutions)
+    .where(and(eq(govAgentExecutions.assessmentId, id), eq(govAgentExecutions.tenantId, actor.tenantId)));
+  return { ...row, recommendations, executions };
 }

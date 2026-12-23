@@ -1066,3 +1066,71 @@ export const govRecommendations = pgTable("gov_recommendations", {
   resultId: uuid("result_id"),
   ...timestamps,
 }, (t) => [index("gov_recommendations_assessment_idx").on(t.assessmentId, t.position)]);
+
+/** Governance Builder: records shared with a future challenger agent. */
+export const govAgentExecutions = pgTable("gov_agent_executions", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  tenantId: uuid("tenant_id").notNull().references(() => tenants.id),
+  agentRole: varchar("agent_role", { length: 16 }).notNull(),
+  agentName: varchar("agent_name", { length: 80 }).notNull(),
+  mode: varchar("mode", { length: 16 }).notNull(),
+  model: varchar("model", { length: 120 }),
+  assessmentId: uuid("assessment_id").notNull().references(() => govAssessments.id),
+  inputSnapshot: jsonb("input_snapshot").$type<Record<string, unknown>>().notNull(),
+  inputSha256: varchar("input_sha256", { length: 64 }).notNull(),
+  ...timestamps,
+}, (t) => [index("gov_agent_executions_tenant_idx").on(t.tenantId, t.createdAt)]);
+
+export const govAgentMessages = pgTable("gov_agent_messages", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  tenantId: uuid("tenant_id").notNull().references(() => tenants.id),
+  executionId: uuid("execution_id").notNull().references(() => govAgentExecutions.id),
+  fromRole: varchar("from_role", { length: 16 }).notNull(),
+  toRole: varchar("to_role", { length: 16 }).notNull(),
+  body: text("body").notNull(),
+  ...timestamps,
+}, (t) => [index("gov_agent_messages_tenant_idx").on(t.tenantId, t.createdAt)]);
+
+export const govFindings = pgTable("gov_findings", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  tenantId: uuid("tenant_id").notNull().references(() => tenants.id),
+  executionId: uuid("execution_id").notNull().references(() => govAgentExecutions.id),
+  subjectType: varchar("subject_type", { length: 16 }).notNull(),
+  subjectId: uuid("subject_id").notNull(),
+  severity: varchar("severity", { length: 16 }).notNull(),
+  title: varchar("title", { length: 200 }).notNull(),
+  detail: text("detail").notNull(),
+  status: varchar("status", { length: 24 }).notNull().default("open"),
+  ...timestamps,
+}, (t) => [index("gov_findings_tenant_idx").on(t.tenantId, t.createdAt)]);
+
+export const govControlEvaluations = pgTable("gov_control_evaluations", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  tenantId: uuid("tenant_id").notNull().references(() => tenants.id),
+  executionId: uuid("execution_id").notNull().references(() => govAgentExecutions.id),
+  controlId: uuid("control_id").notNull().references(() => govControls.id),
+  outcome: varchar("outcome", { length: 32 }).notNull(),
+  reasoning: text("reasoning").notNull(),
+  evidenceIds: jsonb("evidence_ids").$type<string[]>().notNull(),
+  ...timestamps,
+}, (t) => [index("gov_control_evaluations_tenant_idx").on(t.tenantId, t.createdAt)]);
+
+export const govRemediations = pgTable("gov_remediations", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  tenantId: uuid("tenant_id").notNull().references(() => tenants.id),
+  findingId: uuid("finding_id").notNull().references(() => govFindings.id),
+  proposal: text("proposal").notNull(),
+  status: varchar("status", { length: 24 }).notNull().default("pending_approval"),
+  decidedByUserId: uuid("decided_by_user_id").references(() => users.id),
+  ...timestamps,
+}, (t) => [index("gov_remediations_tenant_idx").on(t.tenantId, t.createdAt)]);
+
+export const govVerifications = pgTable("gov_verifications", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  tenantId: uuid("tenant_id").notNull().references(() => tenants.id),
+  executionId: uuid("execution_id").notNull().references(() => govAgentExecutions.id),
+  findingId: uuid("finding_id").notNull().references(() => govFindings.id),
+  outcome: varchar("outcome", { length: 16 }).notNull(),
+  reasoning: text("reasoning").notNull(),
+  ...timestamps,
+}, (t) => [index("gov_verifications_tenant_idx").on(t.tenantId, t.createdAt)]);
