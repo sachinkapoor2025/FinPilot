@@ -1027,3 +1027,32 @@ export const govEvidenceFiles = pgTable("gov_evidence_files", {
   uploadedByUserId: uuid("uploaded_by_user_id").references(() => users.id),
   ...timestamps,
 }, (t) => [uniqueIndex("gov_evidence_files_uidx").on(t.evidenceId, t.version)]);
+
+/** Governance Builder: one Agent 1 run. Never edited; re-running creates a new row. */
+export const govAssessments = pgTable("gov_assessments", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  tenantId: uuid("tenant_id").notNull().references(() => tenants.id),
+  aiSystemId: uuid("ai_system_id").notNull().references(() => aiSystems.id),
+  mode: varchar("mode", { length: 16 }).notNull(),
+  model: varchar("model", { length: 120 }),
+  aiError: varchar("ai_error", { length: 200 }),
+  result: jsonb("result").$type<Record<string, unknown>>().notNull(),
+  createdByUserId: uuid("created_by_user_id").references(() => users.id),
+  ...timestamps,
+}, (t) => [index("gov_assessments_tenant_idx").on(t.tenantId, t.createdAt)]);
+
+export const govRecommendations = pgTable("gov_recommendations", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  tenantId: uuid("tenant_id").notNull().references(() => tenants.id),
+  assessmentId: uuid("assessment_id").notNull().references(() => govAssessments.id),
+  position: integer("position").notNull(),
+  kind: varchar("kind", { length: 16 }).notNull(),
+  title: text("title").notNull(),
+  detail: text("detail").notNull(),
+  rationale: text("rationale").notNull(),
+  refs: jsonb("refs").$type<string[]>().notNull().default([]),
+  basis: varchar("basis", { length: 8 }).notNull(),
+  payload: jsonb("payload").$type<Record<string, unknown>>().notNull(),
+  status: varchar("status", { length: 16 }).notNull().default("pending"),
+  ...timestamps,
+}, (t) => [index("gov_recommendations_assessment_idx").on(t.assessmentId, t.position)]);

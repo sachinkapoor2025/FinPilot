@@ -36,6 +36,7 @@ const ALL_NAV: NavItem[] = [
   { href: "/app/governance-builder/policies/", label: "Policies", suite: "ai_governance" },
   { href: "/app/governance-builder/controls/", label: "Controls", suite: "ai_governance" },
   { href: "/app/governance-builder/evidence/", label: "Evidence", suite: "ai_governance" },
+  { href: "/app/governance-builder/agent/", label: "Governance Builder Agent", suite: "ai_governance" },
   { href: "/app/ai-governance/agents/", label: "Agent Governance", suite: "ai_governance" },
   { href: "/app/ai-governance/discovery/", label: "Shadow AI Discovery", suite: "ai_governance" },
   { href: "/app/ai-governance/controls/", label: "Control Assurance", suite: "ai_governance" },

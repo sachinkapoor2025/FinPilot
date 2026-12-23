@@ -5,6 +5,7 @@ import { z } from "zod";
 import { fail, ok } from "../../lib/http.js";
 import { getFileStorage } from "../../lib/storage/index.js";
 import { requireAuth, requireRoles, type AuthVariables } from "../../middleware/auth.js";
+import * as agent from "./agent-service.js";
 import * as schemas from "./register-schemas.js";
 import * as service from "./register-service.js";
 import { scoringConfigSchema } from "./risk-scoring.js";
@@ -148,3 +149,15 @@ registerRoutes.get("/evidence/:id/files/:version", async (c) => {
     "cache-control": "no-store",
   });
 });
+
+registerRoutes.get("/agent/status", (c) => ok(c, agent.agentStatus()));
+registerRoutes.get("/assessments", async (c) => ok(c, { items: await agent.listAssessments(actorOf(c)) }));
+registerRoutes.get("/assessments/:id", async (c) => {
+  const id = c.req.param("id");
+  const assessment = isId(id) ? await agent.getAssessment(actorOf(c), id) : null;
+  return assessment ? ok(c, assessment) : notFound(c);
+});
+registerRoutes.post("/assessments", canManage, (c) =>
+  parse(c, z.strictObject({ aiSystemId: z.uuid(), useAi: z.boolean() }), (input) =>
+    agent.runAssessment(actorOf(c), input.aiSystemId, input.useAi), 201),
+);

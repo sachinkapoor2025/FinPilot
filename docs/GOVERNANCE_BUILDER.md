@@ -33,8 +33,8 @@ Later milestones add `api/src/lib/ai/` (provider abstraction) and `api/src/lib/s
 | M2 | Versioned, sourced framework library | Done |
 | M3 | Deterministic risk assessments | Done |
 | M4 | Policies, controls, evidence upload | Done |
-| M5 | Agent 1 assessment workflow | Next |
-| M6 | Human approval and policy lifecycle | Planned |
+| M5 | Agent 1 assessment workflow | Done |
+| M6 | Human approval and policy lifecycle | Next |
 | M7 | Builder dashboard | Planned |
 | M8 | Interfaces for Agent 2 (challenger not built) | Planned |
 
@@ -83,6 +83,18 @@ Regenerate with `python3 scripts/build-framework-catalog.py <saved AIRC core pag
 - **Not yet:** virus scanning, and separation of duties (an uploader can accept their own evidence).
 
 API: `/risks`, `/risk-scoring`, `/controls`, `/controls/propose`, `/policies`, `/evidence`, `/evidence/:id/files[/:version]`.
+
+## Agent 1 (AI Governance Architect)
+
+Ten steps run in code (`agent-pipeline.ts`): organisation facts, system facts, adopted frameworks, gap analysis, risks, policies, controls, recommendations, evidence requirements, roadmap.
+
+- Output is stored as an assessment plus **pending** recommendations. It changes nothing else; approval is M6.
+- The LLM is optional and chosen per run. It can add a summary, assumptions, risks and recommendation text. It cannot set scores or gap status, and unknown references are dropped. A bad or failed reply falls back to rules.
+- Sent to OpenAI when chosen: the listed organisation and system facts, and open requirement titles. Not sent: people, evidence files, ids, ISO content.
+- Gap status `evidenced` means a mapped control has accepted evidence. It is not a compliance finding.
+- Limit: 5 runs per organisation per minute.
+
+API: `GET /agent/status` · `GET|POST /assessments` · `GET /assessments/:id`.
 
 ## Run locally
 
