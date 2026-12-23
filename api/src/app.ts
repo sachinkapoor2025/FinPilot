@@ -21,6 +21,7 @@ import { ingestRoutes } from "./routes/ingest.js";
 import { aiGovernanceRoutes } from "./routes/ai-governance.js";
 import { complianceRoutes } from "./routes/compliance.js";
 import { playbookRoutes } from "./routes/playbooks.js";
+import { governanceBuilderRoutes } from "./modules/governance-builder/routes.js";
 import { requireAuth } from "./middleware/auth.js";
 import {
   attachEntitlements,
@@ -90,6 +91,7 @@ export function createApp() {
 
   // AI Governance suite
   app.route("/api/v1/ai-governance", gatedSuite("ai_governance", aiGovernanceRoutes));
+  app.route("/api/v1/governance-builder", gatedSuite("ai_governance", governanceBuilderRoutes));
 
   app.notFound((c) =>
     c.json({ error: { code: "not_found", message: "Route not found" } }, 404),

@@ -28,8 +28,10 @@ auditRoutes.get("/", requireRoles("tenant_admin", "auditor", "compliance_officer
   const filters = [
     eq(auditLogs.tenantId, auth.tenantId),
     gte(auditLogs.createdAt, from),
-    lte(auditLogs.createdAt, to),
   ];
+  // Only bound the top when asked: a millisecond "now" can drop rows the database
+  // stamped with microseconds in that same millisecond.
+  if (c.req.query("to")) filters.push(lte(auditLogs.createdAt, to));
   if (action) filters.push(eq(auditLogs.action, action));
   const where = and(...filters);
 
@@ -74,7 +76,7 @@ auditRoutes.get(
         and(
           eq(auditLogs.tenantId, auth.tenantId),
           gte(auditLogs.createdAt, from),
-          lte(auditLogs.createdAt, to),
+          c.req.query("to") ? lte(auditLogs.createdAt, to) : undefined,
         ),
       )
       .orderBy(desc(auditLogs.createdAt))

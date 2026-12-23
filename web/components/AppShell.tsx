@@ -29,6 +29,8 @@ const ALL_NAV: NavItem[] = [
   { href: "/app/data/", label: "Data Governance", suite: "finance", pack: "scans" },
   { href: "/app/ops/", label: "IT Operations", suite: "finance", pack: "scans" },
   { href: "/app/ai-governance/", label: "AI Governance", suite: "ai_governance" },
+  { href: "/app/governance-builder/organisation/", label: "Organisation Profile", suite: "ai_governance" },
+  { href: "/app/governance-builder/systems/", label: "AI System Inventory", suite: "ai_governance" },
   { href: "/app/ai-governance/agents/", label: "Agent Governance", suite: "ai_governance" },
   { href: "/app/ai-governance/discovery/", label: "Shadow AI Discovery", suite: "ai_governance" },
   { href: "/app/ai-governance/controls/", label: "Control Assurance", suite: "ai_governance" },

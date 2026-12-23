@@ -10,6 +10,7 @@ export const SYSTEM_ROLES = [
   { key: "ciso", name: "CISO" },
   { key: "cro", name: "CRO" },
   { key: "compliance_officer", name: "Compliance Officer" },
+  { key: "risk_officer", name: "Risk Manager" },
   { key: "auditor", name: "Auditor" },
   { key: "security_analyst", name: "Security Analyst" },
   { key: "application_owner", name: "Application Owner" },

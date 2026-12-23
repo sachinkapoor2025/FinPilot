@@ -856,6 +856,48 @@ export const aiCicdGateDecisions = pgTable("ai_cicd_gate_decisions", {
   ...timestamps,
 }, (t) => [index("ai_cicd_gate_decisions_tenant_idx").on(t.tenantId)]);
 
+/** Governance Builder: organisation context (one per tenant) */
+export const orgProfiles = pgTable("org_profiles", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  tenantId: uuid("tenant_id").notNull().references(() => tenants.id),
+  industry: varchar("industry", { length: 120 }),
+  sizeBand: varchar("size_band", { length: 32 }),
+  operatingRegions: jsonb("operating_regions").$type<string[]>().notNull().default([]),
+  jurisdictions: jsonb("jurisdictions").$type<string[]>().notNull().default([]),
+  description: text("description"),
+  ...timestamps,
+}, (t) => [uniqueIndex("org_profiles_tenant_uidx").on(t.tenantId)]);
+
+/** Governance Builder: AI system inventory */
+export const aiSystems = pgTable("ai_systems", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  tenantId: uuid("tenant_id").notNull().references(() => tenants.id),
+  name: varchar("name", { length: 200 }).notNull(),
+  description: text("description"),
+  businessPurpose: text("business_purpose"),
+  ownerUserId: uuid("owner_user_id").references(() => users.id),
+  department: varchar("department", { length: 200 }),
+  modelProvider: varchar("model_provider", { length: 120 }),
+  modelName: varchar("model_name", { length: 200 }),
+  modelVersion: varchar("model_version", { length: 120 }),
+  deploymentType: varchar("deployment_type", { length: 32 }).notNull().default("unknown"),
+  dataSources: jsonb("data_sources").$type<string[]>().notNull().default([]),
+  personalDataUsage: varchar("personal_data_usage", { length: 32 }).notNull().default("unknown"),
+  personalDataDetails: text("personal_data_details"),
+  externalIntegrations: jsonb("external_integrations").$type<string[]>().notNull().default([]),
+  userGroups: jsonb("user_groups").$type<string[]>().notNull().default([]),
+  geographies: jsonb("geographies").$type<string[]>().notNull().default([]),
+  businessImpact: varchar("business_impact", { length: 32 }).notNull().default("unknown"),
+  humanOversight: text("human_oversight"),
+  lifecycleStatus: varchar("lifecycle_status", { length: 32 }).notNull().default("planned"),
+  useCaseId: uuid("use_case_id").references(() => aiUseCases.id),
+  createdByUserId: uuid("created_by_user_id").references(() => users.id),
+  ...timestamps,
+}, (t) => [
+  index("ai_systems_tenant_updated_idx").on(t.tenantId, t.updatedAt),
+  index("ai_systems_tenant_lifecycle_idx").on(t.tenantId, t.lifecycleStatus),
+]);
+
 export type Tenant = typeof tenants.$inferSelect;
 export type User = typeof users.$inferSelect;
 export type Application = typeof applications.$inferSelect;
