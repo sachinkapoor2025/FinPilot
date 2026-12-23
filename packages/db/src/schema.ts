@@ -917,3 +917,14 @@ export type AiIncident = typeof aiIncidents.$inferSelect;
 export type AiModelVersion = typeof aiModelVersions.$inferSelect;
 export type AiAgent = typeof aiAgents.$inferSelect;
 export type AiDiscoveryAsset = typeof aiDiscoveryAssets.$inferSelect;
+
+/** Governance Builder: framework versions an organisation has adopted (catalogue lives in data/) */
+export const frameworkAdoptions = pgTable("framework_adoptions", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  tenantId: uuid("tenant_id").notNull().references(() => tenants.id),
+  frameworkKey: varchar("framework_key", { length: 64 }).notNull(),
+  frameworkId: varchar("framework_id", { length: 96 }).notNull(),
+  applicabilityNote: text("applicability_note"),
+  adoptedByUserId: uuid("adopted_by_user_id").references(() => users.id),
+  ...timestamps,
+}, (t) => [uniqueIndex("framework_adoptions_tenant_key_uidx").on(t.tenantId, t.frameworkKey)]);

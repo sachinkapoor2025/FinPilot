@@ -30,8 +30,8 @@ Later milestones add `api/src/lib/ai/` (provider abstraction) and `api/src/lib/s
 | | Scope | State |
 |---|---|---|
 | M1 | Organisation profile, AI system inventory, tenant isolation | Done |
-| M2 | Versioned, sourced framework library | Next |
-| M3 | Deterministic risk assessments | Planned |
+| M2 | Versioned, sourced framework library | Done |
+| M3 | Deterministic risk assessments | Next |
 | M4 | Policies, controls, evidence upload | Planned |
 | M5 | Agent 1 assessment workflow | Planned |
 | M6 | Human approval and policy lifecycle | Planned |
@@ -53,7 +53,26 @@ Later milestones add `api/src/lib/ai/` (provider abstraction) and `api/src/lib/s
 
 `GET|PATCH /organisation` · `GET /members` · `GET|POST /ai-systems` · `GET|PATCH /ai-systems/:id`
 
+`GET /frameworks` · `GET /frameworks/:id` · `POST|DELETE /frameworks/:id/adoption` (Governance Manager or admin)
+
 AI systems are not hard-deleted; set the lifecycle status to `retired`.
+
+## Framework library
+
+One JSON file per version in `data/governance-frameworks/`, read-only at runtime. The database records only which version each organisation adopted (one per framework).
+
+| Entry | Stored content |
+|---|---|
+| NIST AI RMF 1.0 | 19 categories and 72 subcategories, official text |
+| NIST SI RMF 2.0 draft | Publication facts only; cannot be adopted |
+| OWASP LLM Top 10 2026 and 2025 | Risk names; 2026 has FinPilot summaries (CC BY-SA 4.0) |
+| ISO/IEC 42001:2023 | Publication facts only. No clause text |
+
+Recommendations are FinPilot advice and are labelled so in the UI.
+
+ISO's terms bar using its content to prompt AI tools without written permission, so ISO has `aiPromptingAllowed: false`. M5 must honour that flag, and licensed ISO excerpts must not be sent to an LLM.
+
+Regenerate with `python3 scripts/build-framework-catalog.py <saved AIRC core page>`.
 
 ## Run locally
 

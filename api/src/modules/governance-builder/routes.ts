@@ -3,7 +3,9 @@ import { Hono, type Context } from "hono";
 import { z } from "zod";
 import { fail, ok } from "../../lib/http.js";
 import { requireAuth, requireRoles, type AuthVariables } from "../../middleware/auth.js";
+import * as frameworks from "./framework-service.js";
 import {
+  adoptionSchema,
   aiSystemCreateSchema,
   aiSystemUpdateSchema,
   listQuerySchema,
@@ -16,6 +18,7 @@ type Env = { Variables: AuthVariables };
 /** tenant_admin and platform_super_admin are always allowed by requireRoles. */
 const canEditInventory = requireRoles("ai_governance_officer", "risk_officer");
 const canEditOrg = requireRoles("ai_governance_officer");
+const canAdopt = requireRoles("ai_governance_officer");
 
 const actorOf = (c: Context<Env>): service.Actor => {
   const auth = c.get("auth");
@@ -89,3 +92,36 @@ governanceBuilderRoutes.patch("/ai-systems/:id", canEditInventory, async (c) => 
     throw error;
   }
 });
+
+governanceBuilderRoutes.get("/frameworks", async (c) =>
+  ok(c, { items: await frameworks.listFrameworks(actorOf(c)) }),
+);
+
+governanceBuilderRoutes.get("/frameworks/:id", async (c) => {
+  const framework = await frameworks.getFramework(actorOf(c), c.req.param("id"));
+  return framework ? ok(c, framework) : fail(c, 404, "not_found", "Framework not found");
+});
+
+governanceBuilderRoutes.post("/frameworks/:id/adoption", canAdopt, async (c) => {
+  const parsed = adoptionSchema.safeParse(await readJson(c));
+  if (!parsed.success) return fail(c, 400, "validation_error", "Invalid adoption");
+  try {
+    const adoption = await frameworks.adoptFramework(
+      actorOf(c),
+      c.req.param("id"),
+      parsed.data.applicabilityNote || null,
+    );
+    return adoption ? ok(c, { adoption }) : fail(c, 404, "not_found", "Framework not found");
+  } catch (error) {
+    if (error instanceof frameworks.DraftFrameworkError) {
+      return fail(c, 400, "draft_framework", error.message);
+    }
+    throw error;
+  }
+});
+
+governanceBuilderRoutes.delete("/frameworks/:id/adoption", canAdopt, async (c) =>
+  (await frameworks.removeAdoption(actorOf(c), c.req.param("id")))
+    ? ok(c, { removed: true })
+    : fail(c, 404, "not_found", "Framework is not adopted"),
+);

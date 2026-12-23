@@ -1,0 +1,59 @@
+{
+  "categories": [],
+  "requirements": [
+    {
+      "ref": "LLM01:2025",
+      "title": "Prompt Injection"
+    },
+    {
+      "ref": "LLM02:2025",
+      "title": "Sensitive Information Disclosure"
+    },
+    {
+      "ref": "LLM03:2025",
+      "title": "Supply Chain"
+    },
+    {
+      "ref": "LLM04:2025",
+      "title": "Data and Model Poisoning"
+    },
+    {
+      "ref": "LLM05:2025",
+      "title": "Improper Output Handling"
+    },
+    {
+      "ref": "LLM06:2025",
+      "title": "Excessive Agency"
+    },
+    {
+      "ref": "LLM07:2025",
+      "title": "System Prompt Leakage"
+    },
+    {
+      "ref": "LLM08:2025",
+      "title": "Vector and Embedding Weaknesses"
+    },
+    {
+      "ref": "LLM09:2025",
+      "title": "Misinformation"
+    },
+    {
+      "ref": "LLM10:2025",
+      "title": "Unbounded Consumption"
+    }
+  ],
+  "recommendations": [],
+  "retrievedOn": "2026-12-23",
+  "id": "owasp-llm-top10-2025",
+  "key": "owasp-llm-top10",
+  "name": "OWASP Top 10 for LLM Applications",
+  "version": "2025",
+  "publisher": "OWASP Foundation",
+  "publishedOn": "2024-11-17",
+  "status": "superseded",
+  "sourceUrl": "https://genai.owasp.org/resource/owasp-top-10-for-llm-applications-2025/",
+  "licenseNote": "OWASP content is licensed CC BY-SA 4.0. Risk names are OWASP's; the one-line summaries are written by FinPilot.",
+  "textPolicy": "titles_and_summaries",
+  "aiPromptingAllowed": true,
+  "applicability": "AI systems that use a large language model."
+}

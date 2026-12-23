@@ -1,0 +1,49 @@
+{
+  "categories": [],
+  "requirements": [],
+  "recommendations": [
+    {
+      "id": "iso-iec-42001-2023-R01",
+      "refs": [],
+      "title": "Get a licensed copy",
+      "text": "Buy the standard and have a qualified person map its requirements to your controls."
+    },
+    {
+      "id": "iso-iec-42001-2023-R02",
+      "refs": [],
+      "title": "Set scope and leadership",
+      "text": "Define which AI systems the management system covers and who is accountable."
+    },
+    {
+      "id": "iso-iec-42001-2023-R03",
+      "refs": [],
+      "title": "Set policy and objectives",
+      "text": "Approve an AI policy with measurable objectives and a review date."
+    },
+    {
+      "id": "iso-iec-42001-2023-R04",
+      "refs": [],
+      "title": "Manage risks and impacts",
+      "text": "Run a repeatable AI risk and impact assessment and record treatment decisions."
+    },
+    {
+      "id": "iso-iec-42001-2023-R05",
+      "refs": [],
+      "title": "Plan, do, check, act",
+      "text": "Review results internally on a schedule and track corrective actions."
+    }
+  ],
+  "retrievedOn": "2026-12-23",
+  "id": "iso-iec-42001-2023",
+  "key": "iso-iec-42001",
+  "name": "ISO/IEC 42001 AI management system",
+  "version": "2023 (Edition 1)",
+  "publisher": "ISO/IEC",
+  "publishedOn": "2023-12",
+  "status": "current",
+  "sourceUrl": "https://www.iso.org/standard/42001",
+  "licenseNote": "Copyrighted standard. No clause or control text is included. Buy the standard from ISO for its requirements. ISO's terms bar using its content to prompt AI tools without written permission.",
+  "textPolicy": "metadata_only",
+  "aiPromptingAllowed": false,
+  "applicability": "Organisations of any size that develop, provide or use AI-based products or services."
+}

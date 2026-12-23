@@ -1,0 +1,160 @@
+{
+  "categories": [],
+  "requirements": [
+    {
+      "ref": "LLM01:2026",
+      "title": "Prompt Injection",
+      "text": "Input, including retrieved content or tool output, changes model behaviour in unintended ways.",
+      "textOrigin": "finpilot_summary"
+    },
+    {
+      "ref": "LLM02:2026",
+      "title": "Sensitive Information Disclosure",
+      "text": "Confidential or regulated data is exposed through answers, tool calls, logs or other channels.",
+      "textOrigin": "finpilot_summary"
+    },
+    {
+      "ref": "LLM03:2026",
+      "title": "Excessive Agency",
+      "text": "The system can call tools or take actions beyond what the task safely needs.",
+      "textOrigin": "finpilot_summary"
+    },
+    {
+      "ref": "LLM04:2026",
+      "title": "Supply Chain",
+      "text": "Third-party models, data or platforms are tampered with or otherwise unsafe.",
+      "textOrigin": "finpilot_summary"
+    },
+    {
+      "ref": "LLM05:2026",
+      "title": "Data and Model Poisoning",
+      "text": "Manipulated data or model files introduce backdoors, bias or weaknesses.",
+      "textOrigin": "finpilot_summary"
+    },
+    {
+      "ref": "LLM06:2026",
+      "title": "Unbounded Consumption",
+      "text": "Uncontrolled use causes outages, high cost or model extraction.",
+      "textOrigin": "finpilot_summary"
+    },
+    {
+      "ref": "LLM07:2026",
+      "title": "Misinformation",
+      "text": "Wrong or unsupported output looks credible and is acted upon.",
+      "textOrigin": "finpilot_summary"
+    },
+    {
+      "ref": "LLM08:2026",
+      "title": "Hidden Context Exposure",
+      "text": "System instructions or other hidden context can be extracted or inferred.",
+      "textOrigin": "finpilot_summary"
+    },
+    {
+      "ref": "LLM09:2026",
+      "title": "Vector and Embedding Weaknesses",
+      "text": "Retrieval and embedding layers can be abused to leak or distort what the model sees.",
+      "textOrigin": "finpilot_summary"
+    },
+    {
+      "ref": "LLM10:2026",
+      "title": "Improper Output Handling",
+      "text": "Model output is passed to other systems without enough validation.",
+      "textOrigin": "finpilot_summary"
+    }
+  ],
+  "recommendations": [
+    {
+      "id": "owasp-llm-top10-2026-R01",
+      "refs": [
+        "LLM01:2026"
+      ],
+      "title": "Contain prompt injection",
+      "text": "Treat all model input as untrusted, limit what the model can reach and test with hostile inputs."
+    },
+    {
+      "id": "owasp-llm-top10-2026-R02",
+      "refs": [
+        "LLM02:2026"
+      ],
+      "title": "Protect sensitive data",
+      "text": "Classify data, minimise what enters the context and redact outputs and logs."
+    },
+    {
+      "id": "owasp-llm-top10-2026-R03",
+      "refs": [
+        "LLM03:2026"
+      ],
+      "title": "Limit agent permissions",
+      "text": "Give each tool the least privilege and require human approval for consequential actions."
+    },
+    {
+      "id": "owasp-llm-top10-2026-R04",
+      "refs": [
+        "LLM04:2026"
+      ],
+      "title": "Verify the supply chain",
+      "text": "Keep a list of models, data and services with source, version and integrity checks."
+    },
+    {
+      "id": "owasp-llm-top10-2026-R05",
+      "refs": [
+        "LLM05:2026"
+      ],
+      "title": "Control data sources",
+      "text": "Track data origin, restrict who can change it and test for unexpected behaviour."
+    },
+    {
+      "id": "owasp-llm-top10-2026-R06",
+      "refs": [
+        "LLM06:2026"
+      ],
+      "title": "Set usage limits",
+      "text": "Apply rate, size and spend limits with alerts."
+    },
+    {
+      "id": "owasp-llm-top10-2026-R07",
+      "refs": [
+        "LLM07:2026"
+      ],
+      "title": "Check important outputs",
+      "text": "Require source checks or human review before output drives a decision."
+    },
+    {
+      "id": "owasp-llm-top10-2026-R08",
+      "refs": [
+        "LLM08:2026"
+      ],
+      "title": "Keep secrets out of context",
+      "text": "Put no credentials or security logic in prompts; enforce access rules in code."
+    },
+    {
+      "id": "owasp-llm-top10-2026-R09",
+      "refs": [
+        "LLM09:2026"
+      ],
+      "title": "Secure retrieval",
+      "text": "Apply access control to retrieved content and check what is indexed."
+    },
+    {
+      "id": "owasp-llm-top10-2026-R10",
+      "refs": [
+        "LLM10:2026"
+      ],
+      "title": "Validate output",
+      "text": "Validate, encode and constrain model output before another system uses it."
+    }
+  ],
+  "retrievedOn": "2026-12-23",
+  "id": "owasp-llm-top10-2026",
+  "key": "owasp-llm-top10",
+  "name": "OWASP Top 10 for LLM Applications",
+  "version": "2026",
+  "publisher": "OWASP Foundation",
+  "publishedOn": "2026-08-04",
+  "status": "current",
+  "sourceUrl": "https://genai.owasp.org/resource/owasp-genai-llm-top-10-2026/",
+  "licenseNote": "OWASP content is licensed CC BY-SA 4.0. Risk names are OWASP's; the one-line summaries are written by FinPilot.",
+  "textPolicy": "titles_and_summaries",
+  "aiPromptingAllowed": true,
+  "applicability": "AI systems that use a large language model."
+}
