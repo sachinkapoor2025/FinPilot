@@ -965,6 +965,11 @@ export const govPolicies = pgTable("gov_policies", {
   version: integer("version").notNull().default(1),
   status: varchar("status", { length: 16 }).notNull().default("draft"),
   ownerUserId: uuid("owner_user_id").references(() => users.id),
+  approvedByUserId: uuid("approved_by_user_id").references(() => users.id),
+  approvedAt: timestamp("approved_at", { withTimezone: true }),
+  approvedVersion: integer("approved_version"),
+  publishedAt: timestamp("published_at", { withTimezone: true }),
+  publishedVersion: integer("published_version"),
   ...timestamps,
 }, (t) => [uniqueIndex("gov_policies_tenant_type_uidx").on(t.tenantId, t.type)]);
 
@@ -1054,5 +1059,10 @@ export const govRecommendations = pgTable("gov_recommendations", {
   basis: varchar("basis", { length: 8 }).notNull(),
   payload: jsonb("payload").$type<Record<string, unknown>>().notNull(),
   status: varchar("status", { length: 16 }).notNull().default("pending"),
+  decidedByUserId: uuid("decided_by_user_id").references(() => users.id),
+  decidedAt: timestamp("decided_at", { withTimezone: true }),
+  decisionNote: text("decision_note"),
+  resultType: varchar("result_type", { length: 16 }),
+  resultId: uuid("result_id"),
   ...timestamps,
 }, (t) => [index("gov_recommendations_assessment_idx").on(t.assessmentId, t.position)]);

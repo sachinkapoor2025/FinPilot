@@ -34,8 +34,8 @@ Later milestones add `api/src/lib/ai/` (provider abstraction) and `api/src/lib/s
 | M3 | Deterministic risk assessments | Done |
 | M4 | Policies, controls, evidence upload | Done |
 | M5 | Agent 1 assessment workflow | Done |
-| M6 | Human approval and policy lifecycle | Next |
-| M7 | Builder dashboard | Planned |
+| M6 | Human approval and policy lifecycle | Done |
+| M7 | Builder dashboard | Next |
 | M8 | Interfaces for Agent 2 (challenger not built) | Planned |
 
 ## Roles
@@ -78,7 +78,7 @@ Regenerate with `python3 scripts/build-framework-catalog.py <saved AIRC core pag
 
 - **Scoring:** inherent = likelihood × impact (1–25). Residual = inherent reduced by the declared control effectiveness (default weak 20%, partial 40%, strong 60%), rounded up. Levels: medium ≥ 5, high ≥ 10, critical ≥ 17. Configurable per organisation; computed on read, never by a model. A reduction with no linked implemented control is flagged.
 - **Controls:** `implemented` requires accepted evidence. If that evidence is rejected, unlinked or replaced by a new version, the control drops to `needs_improvement`.
-- **Policies:** one per type, from FinPilot templates. Every save creates an immutable version. Status stays `draft` until M6.
+- **Policies:** one per type, from FinPilot templates. Every save creates an immutable version. 
 - **Evidence:** 5 MB max, extension allow-list plus content signature, SHA-256, download as attachment. Stored in `api/.data/evidence` (override `EVIDENCE_DIR`). The interface is ready for S3; on Lambda uploads return 503 until it exists.
 - **Not yet:** virus scanning, and separation of duties (an uploader can accept their own evidence).
 
@@ -95,6 +95,15 @@ Ten steps run in code (`agent-pipeline.ts`): organisation facts, system facts, a
 - Limit: 5 runs per organisation per minute.
 
 API: `GET /agent/status` · `GET|POST /assessments` · `GET /assessments/:id`.
+
+## Human approval
+
+- Recommendations are approved or rejected by a person. Approval creates the risk, control or policy, or links to an equivalent one. Each decision records who, when and why.
+- Risk Managers can decide risk and control recommendations; policy decisions need a Governance Manager or admin.
+- Policy lifecycle: draft → under review → approved → published → archived. Only approved text can be published. Editing returns a policy to draft; the published version number and every version stay on record.
+- **Not enforced:** the same person can submit and approve.
+
+API: `POST /recommendations/decide`, `POST /policies/:id/transition`.
 
 ## Run locally
 

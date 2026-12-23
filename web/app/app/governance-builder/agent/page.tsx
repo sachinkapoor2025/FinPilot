@@ -4,10 +4,10 @@ import { useEffect, useState } from "react";
 import { buttonClass, lineStyle } from "@/components/RecordForm";
 import { PageTitle, RecordTable } from "@/components/RecordTable";
 import { api } from "@/lib/api";
-import { GB, useResource } from "@/lib/governance";
+import { GB, send, useResource } from "@/lib/governance";
 
 type Recommendation = {
-  id: string; kind: string; title: string; detail: string; rationale: string; refs: string[]; basis: string; status: string;
+  id: string; decisionNote: string | null; kind: string; title: string; detail: string; rationale: string; refs: string[]; basis: string; status: string;
 };
 type Scored = { category: string; description: string; inherent: number; inherentLevel: string; basis?: string };
 type Assessment = {
@@ -47,6 +47,11 @@ export default function GovernanceAgentPage() {
   const [running, setRunning] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [current, setCurrent] = useState<Assessment | null>(null);
+  const [selected, setSelected] = useState<string[]>([]);
+  const [note, setNote] = useState("");
+  const [notice, setNotice] = useState<string | null>(null);
+  const [deciding, setDeciding] = useState(false);
+  const pending = current?.recommendations.filter((r) => r.status === "pending") ?? [];
   const systemName = (id: string) => systems.data?.items.find((s) => s.id === id)?.name ?? "—";
 
   useEffect(() => {
@@ -57,6 +62,21 @@ export default function GovernanceAgentPage() {
     const res = await api<Assessment>(`${GB}/assessments/${id}`);
     setError(res.error?.message ?? null);
     if (res.data) setCurrent(res.data);
+    setSelected([]);
+    setNotice(null);
+  }
+
+  async function decide(decision: "approved" | "rejected") {
+    const verb = decision === "approved" ? "Approve" : "Reject";
+    if (!window.confirm(`${verb} ${selected.length} recommendation(s)?`)) return;
+    setDeciding(true);
+    const failure = await send("/recommendations/decide", "POST", { ids: selected, decision, note: note.trim() || undefined });
+    setDeciding(false);
+    setNote("");
+    await open(current!.id);
+    setNotice(failure ?? (decision === "approved"
+      ? "Approved. New items are in Risk Assessments, Controls and Policies."
+      : "Rejected."));
   }
 
   async function run() {
@@ -66,6 +86,8 @@ export default function GovernanceAgentPage() {
     setRunning(false);
     if (res.error) return setError(res.error.message);
     setCurrent(res.data ?? null);
+    setSelected([]);
+    setNotice(null);
     history.reload();
   }
 
@@ -73,7 +95,7 @@ export default function GovernanceAgentPage() {
 
   return (
     <div className="space-y-6">
-      <PageTitle title="Governance Builder Agent" hint="The AI Governance Architect drafts an assessment for you to review. It changes nothing until approval is added, and it cannot certify compliance." />
+      <PageTitle title="Governance Builder Agent" hint="The AI Governance Architect drafts an assessment for you to review. Nothing changes until you approve it, and it cannot certify compliance." />
       <div className="space-y-3 rounded-xl border p-4" style={lineStyle}>
         <label className="block text-sm">
           AI system
@@ -105,12 +127,28 @@ export default function GovernanceAgentPage() {
           <Section title="Reasoning, step by step" open>
             <ol className="list-decimal pl-5">{result.steps.map((s) => <li key={s.step}><strong>{s.name}:</strong> {s.reasoning}</li>)}</ol>
           </Section>
-          <Section title={`Recommendations awaiting approval (${current.recommendations.length})`} open>
+          <Section title={`Recommendations (${pending.length} awaiting approval of ${current.recommendations.length})`} open>
+            {pending.length > 0 && (
+              <div className="flex flex-wrap items-center gap-3">
+                <label className="flex items-center gap-2">
+                  <input type="checkbox" checked={selected.length === Math.min(pending.length, 100)} onChange={(e) => setSelected(e.target.checked ? pending.slice(0, 100).map((r) => r.id) : [])} />
+                  Select all pending
+                </label>
+                <input className="rounded-md border bg-transparent px-2 py-1.5" style={lineStyle} placeholder="Reason (optional)" maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} />
+                <button type="button" className={buttonClass} style={lineStyle} disabled={!selected.length || deciding} onClick={() => decide("approved")}>Approve selected</button>
+                <button type="button" className={buttonClass} style={lineStyle} disabled={!selected.length || deciding} onClick={() => decide("rejected")}>Reject selected</button>
+              </div>
+            )}
+            {notice && <p className="text-teal-200">{notice}</p>}
             <RecordTable
               items={current.recommendations}
               error={null}
               empty="No recommendations."
               columns={[
+                { head: "Pick", cell: (r: Recommendation) => r.status === "pending" && (
+                  <input type="checkbox" aria-label={`Select ${r.title}`} checked={selected.includes(r.id)} onChange={(e) => setSelected((s) => (e.target.checked ? [...s, r.id] : s.filter((id) => id !== r.id)))} />
+                ) },
+                { head: "Status", cell: (r: Recommendation) => <>{r.status}{r.decisionNote && <div className="text-xs">{r.decisionNote}</div>}</> },
                 { head: "Type", cell: (r: Recommendation) => r.kind },
                 { head: "Recommendation", cell: (r: Recommendation) => <><strong>{r.title}</strong><div>{r.detail}</div></> },
                 { head: "Why", cell: (r: Recommendation) => <>{r.rationale}{r.refs.length > 0 && <div className="text-xs">Refs: {r.refs.join(", ")}</div>}</> },

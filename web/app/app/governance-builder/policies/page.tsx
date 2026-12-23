@@ -13,7 +13,15 @@ const SECTIONS: [string, string][] = [
 
 type Policy = {
   id: string; type: string; title: string; version: number; status: string;
-  reviewFrequency: string; sections: Record<string, string>;
+  reviewFrequency: string; sections: Record<string, string>; publishedVersion: number | null;
+};
+
+const ACTIONS: Record<string, [string, string][]> = {
+  draft: [["submit", "Submit for review"], ["archive", "Archive"]],
+  under_review: [["approve", "Approve"], ["return", "Return to draft"]],
+  approved: [["publish", "Publish"], ["return", "Return to draft"]],
+  published: [["archive", "Archive"]],
+  archived: [["restore", "Restore"]],
 };
 
 export default function PoliciesPage() {
@@ -28,6 +36,14 @@ export default function PoliciesPage() {
     ...SECTIONS.map(([name, label]) => ({ name, label, kind: "area" as const })),
   ];
 
+  async function transition(policy: Policy, action: string, label: string) {
+    if (!window.confirm(`${label}: ${policy.title} (version ${policy.version})?`)) return;
+    const error = await send(`/policies/${policy.id}/transition`, "POST", { action });
+    setMessage(error ?? "Status updated.");
+    setEditing(null);
+    policies.reload();
+  }
+
   async function create() {
     const error = await send("/policies", "POST", { type });
     setMessage(error ?? "Draft created from the FinPilot template.");
@@ -36,7 +52,7 @@ export default function PoliciesPage() {
 
   return (
     <div className="space-y-6">
-      <PageTitle title="Policies" hint="Drafts start from FinPilot templates, not legal advice. Approval and publishing are not available yet." />
+      <PageTitle title="Policies" hint="Drafts start from FinPilot templates, not legal advice. A policy is reviewed and approved before it can be published. Editing returns it to draft." />
       <div className="flex flex-wrap items-center gap-3">
         <select className="rounded-md border bg-transparent px-2 py-2 text-sm" style={lineStyle} value={type} onChange={(e) => setType(e.target.value)}>
           {options(TYPES).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
@@ -69,9 +85,17 @@ export default function PoliciesPage() {
         empty="No policies yet. Choose a type and create a draft."
         columns={[
           { head: "Policy", cell: (p: Policy) => <button type="button" className="underline" onClick={() => setEditing(p)}>{p.title}</button> },
-          { head: "Status", cell: (p: Policy) => p.status },
+          { head: "Status", cell: (p: Policy) => p.status.replaceAll("_", " ") },
+          { head: "Published", cell: (p: Policy) => (p.publishedVersion ? `v${p.publishedVersion}` : "—") },
           { head: "Version", cell: (p: Policy) => p.version },
           { head: "Review", cell: (p: Policy) => p.reviewFrequency },
+          { head: "Actions", cell: (p: Policy) => (
+            <div className="flex flex-wrap gap-2">
+              {ACTIONS[p.status]?.map(([action, label]) => (
+                <button key={action} type="button" className={buttonClass} style={lineStyle} onClick={() => transition(p, action, label)}>{label}</button>
+              ))}
+            </div>
+          ) },
         ]}
       />
     </div>

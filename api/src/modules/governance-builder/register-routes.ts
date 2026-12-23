@@ -5,6 +5,7 @@ import { z } from "zod";
 import { fail, ok } from "../../lib/http.js";
 import { getFileStorage } from "../../lib/storage/index.js";
 import { requireAuth, requireRoles, type AuthVariables } from "../../middleware/auth.js";
+import * as decisions from "./decision-service.js";
 import * as agent from "./agent-service.js";
 import * as schemas from "./register-schemas.js";
 import * as service from "./register-service.js";
@@ -161,3 +162,21 @@ registerRoutes.post("/assessments", canManage, (c) =>
   parse(c, z.strictObject({ aiSystemId: z.uuid(), useAi: z.boolean() }), (input) =>
     agent.runAssessment(actorOf(c), input.aiSystemId, input.useAi), 201),
 );
+
+const note = z.string().trim().max(1000).optional();
+
+registerRoutes.post("/recommendations/decide", canManage, (c) =>
+  parse(
+    c,
+    z.strictObject({ ids: z.array(z.uuid()).min(1).max(100), decision: z.enum(["approved", "rejected"]), note }),
+    (input) => decisions.decide(actorOf(c), c.get("auth").roles, input.ids, input.decision, input.note || null),
+  ),
+);
+
+registerRoutes.post("/policies/:id/transition", canGovern, (c) => {
+  const id = c.req.param("id");
+  if (!isId(id)) return notFound(c);
+  return parse(c, z.strictObject({ action: z.enum(decisions.POLICY_ACTIONS), note }), (input) =>
+    decisions.transitionPolicy(actorOf(c), id, input.action, input.note || null),
+  );
+});

@@ -180,11 +180,14 @@ export async function createPolicy(actor: Actor, type: PolicyType) {
 export async function updatePolicy(actor: Actor, id: string, input: PolicyUpdate) {
   const before = await repo.findPolicy(actor.tenantId, id);
   if (!before) return null;
+  if (before.status === "archived") throw new RuleError("archived", "Restore the policy before editing it");
   await assertOwner(actor, input.ownerUserId);
+  // Any edit needs fresh approval. The published version stays on record.
   const row = await repo.writePolicy(actor.tenantId, actor.userId, id, {
     ...input,
     sections: { ...before.sections, ...(input.sections as Record<string, string> | undefined) },
     version: before.version + 1,
+    status: "draft",
   });
   await audit(actor, "governance.policy.update", "policy", id, { version: row.version, fields: Object.keys(input) });
   return row;

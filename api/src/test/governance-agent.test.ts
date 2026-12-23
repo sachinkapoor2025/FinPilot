@@ -120,6 +120,39 @@ describe.runIf(Boolean(process.env.RUN_DB_TESTS))("Agent 1 API", () => {
     expect(bad.aiError).toContain("format");
   });
 
+  it("applies only what a person approves, once", async () => {
+    const list = (await call("GET", `${gb}/assessments`, tokenA)).json.data.items;
+    const full = (await call("GET", `${gb}/assessments/${list.at(-1).id}`, tokenA)).json.data;
+    const first = (kind: string) => full.recommendations.find((r: { kind: string }) => r.kind === kind).id;
+    const decide = (ids: string[], decision: string, token = tokenA) =>
+      call("POST", `${gb}/recommendations/decide`, token, { ids, decision });
+    const count = async (path: string) => (await call("GET", `${gb}/${path}`, tokenA)).json.data.items.length;
+
+    expect((await decide([first("risk")], "approved", tokenB)).json.error.code).toBe("invalid_reference");
+    const ids = [first("risk"), first("control"), first("policy")];
+    expect((await decide(ids, "approved")).json.data).toEqual({ decided: 3, created: 3, skipped: 0 });
+    expect((await decide(ids, "approved")).json.data).toEqual({ decided: 0, created: 0, skipped: 3 });
+    expect([await count("risks"), await count("controls"), await count("policies")]).toEqual([1, 1, 1]);
+
+    const rejected = full.recommendations.filter((r: { kind: string }) => r.kind === "control")[1].id;
+    expect((await decide([rejected], "rejected")).json.data.created).toBe(0);
+    expect(await count("controls")).toBe(1);
+  });
+
+  it("publishes only approved policy text and returns edits to draft", async () => {
+    const [policy] = (await call("GET", `${gb}/policies`, tokenA)).json.data.items;
+    const move = (action: string, token = tokenA) =>
+      call("POST", `${gb}/policies/${policy.id}/transition`, token, { action });
+    expect((await move("publish")).json.error.code).toBe("invalid_transition");
+    expect((await move("submit", tokenB)).status).toBe(404);
+    await move("submit");
+    await move("approve");
+    expect((await move("publish")).json.data).toMatchObject({ status: "published", publishedVersion: 1 });
+    const edited = await call("PATCH", `${gb}/policies/${policy.id}`, tokenA, { title: "Changed" });
+    expect(edited.json.data).toMatchObject({ status: "draft", version: 2, publishedVersion: 1 });
+    expect((await move("publish")).status).toBe(400);
+  });
+
   it("limits how often it can run", async () => {
     setAiProvider(null);
     await runAgent(false);
