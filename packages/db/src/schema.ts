@@ -928,3 +928,102 @@ export const frameworkAdoptions = pgTable("framework_adoptions", {
   adoptedByUserId: uuid("adopted_by_user_id").references(() => users.id),
   ...timestamps,
 }, (t) => [uniqueIndex("framework_adoptions_tenant_key_uidx").on(t.tenantId, t.frameworkKey)]);
+
+/** Governance Builder: risk register. Scores are computed at read time, never stored. */
+export const govRisks = pgTable("gov_risks", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  tenantId: uuid("tenant_id").notNull().references(() => tenants.id),
+  code: varchar("code", { length: 16 }).notNull(),
+  aiSystemId: uuid("ai_system_id").notNull().references(() => aiSystems.id),
+  category: varchar("category", { length: 32 }).notNull(),
+  description: text("description").notNull(),
+  likelihood: integer("likelihood").notNull(),
+  impact: integer("impact").notNull(),
+  controlEffectiveness: varchar("control_effectiveness", { length: 16 }).notNull().default("none"),
+  existingControls: text("existing_controls"),
+  controlIds: jsonb("control_ids").$type<string[]>().notNull().default([]),
+  ownerUserId: uuid("owner_user_id").references(() => users.id),
+  mitigation: text("mitigation"),
+  status: varchar("status", { length: 16 }).notNull().default("open"),
+  ...timestamps,
+}, (t) => [uniqueIndex("gov_risks_tenant_code_uidx").on(t.tenantId, t.code)]);
+
+export const riskScoringConfigs = pgTable("risk_scoring_configs", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  tenantId: uuid("tenant_id").notNull().references(() => tenants.id),
+  config: jsonb("config").$type<Record<string, number>>().notNull(),
+  ...timestamps,
+}, (t) => [uniqueIndex("risk_scoring_configs_tenant_uidx").on(t.tenantId)]);
+
+export const govPolicies = pgTable("gov_policies", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  tenantId: uuid("tenant_id").notNull().references(() => tenants.id),
+  type: varchar("type", { length: 32 }).notNull(),
+  title: varchar("title", { length: 200 }).notNull(),
+  sections: jsonb("sections").$type<Record<string, string>>().notNull(),
+  reviewFrequency: varchar("review_frequency", { length: 64 }).notNull().default("Annual"),
+  version: integer("version").notNull().default(1),
+  status: varchar("status", { length: 16 }).notNull().default("draft"),
+  ownerUserId: uuid("owner_user_id").references(() => users.id),
+  ...timestamps,
+}, (t) => [uniqueIndex("gov_policies_tenant_type_uidx").on(t.tenantId, t.type)]);
+
+export const govPolicyVersions = pgTable("gov_policy_versions", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  tenantId: uuid("tenant_id").notNull().references(() => tenants.id),
+  policyId: uuid("policy_id").notNull().references(() => govPolicies.id),
+  version: integer("version").notNull(),
+  snapshot: jsonb("snapshot").$type<Record<string, unknown>>().notNull(),
+  createdByUserId: uuid("created_by_user_id").references(() => users.id),
+  ...timestamps,
+}, (t) => [uniqueIndex("gov_policy_versions_uidx").on(t.policyId, t.version)]);
+
+export const govControls = pgTable("gov_controls", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  tenantId: uuid("tenant_id").notNull().references(() => tenants.id),
+  code: varchar("code", { length: 16 }).notNull(),
+  name: varchar("name", { length: 200 }).notNull(),
+  description: text("description"),
+  objective: text("objective"),
+  mappings: jsonb("mappings").$type<Array<{ frameworkId: string; ref: string }>>().notNull().default([]),
+  aiSystemIds: jsonb("ai_system_ids").$type<string[]>().notNull().default([]),
+  status: varchar("status", { length: 24 }).notNull().default("not_started"),
+  ownerUserId: uuid("owner_user_id").references(() => users.id),
+  evidenceRequirements: jsonb("evidence_requirements").$type<string[]>().notNull().default([]),
+  testingProcedure: text("testing_procedure"),
+  lastReviewedOn: varchar("last_reviewed_on", { length: 10 }),
+  nextReviewOn: varchar("next_review_on", { length: 10 }),
+  sourceRef: varchar("source_ref", { length: 128 }),
+  ...timestamps,
+}, (t) => [
+  uniqueIndex("gov_controls_tenant_code_uidx").on(t.tenantId, t.code),
+  uniqueIndex("gov_controls_tenant_source_uidx").on(t.tenantId, t.sourceRef),
+]);
+
+export const govEvidence = pgTable("gov_evidence", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  tenantId: uuid("tenant_id").notNull().references(() => tenants.id),
+  title: varchar("title", { length: 200 }).notNull(),
+  description: text("description"),
+  evidenceDate: varchar("evidence_date", { length: 10 }),
+  controlIds: jsonb("control_ids").$type<string[]>().notNull().default([]),
+  ownerUserId: uuid("owner_user_id").references(() => users.id),
+  status: varchar("status", { length: 16 }).notNull().default("submitted"),
+  reviewedByUserId: uuid("reviewed_by_user_id").references(() => users.id),
+  currentVersion: integer("current_version").notNull().default(1),
+  ...timestamps,
+}, (t) => [index("gov_evidence_tenant_idx").on(t.tenantId, t.status)]);
+
+export const govEvidenceFiles = pgTable("gov_evidence_files", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  tenantId: uuid("tenant_id").notNull().references(() => tenants.id),
+  evidenceId: uuid("evidence_id").notNull().references(() => govEvidence.id),
+  version: integer("version").notNull(),
+  fileName: varchar("file_name", { length: 200 }).notNull(),
+  contentType: varchar("content_type", { length: 128 }).notNull(),
+  sizeBytes: integer("size_bytes").notNull(),
+  sha256: varchar("sha256", { length: 64 }).notNull(),
+  storageKey: varchar("storage_key", { length: 200 }).notNull(),
+  uploadedByUserId: uuid("uploaded_by_user_id").references(() => users.id),
+  ...timestamps,
+}, (t) => [uniqueIndex("gov_evidence_files_uidx").on(t.evidenceId, t.version)]);

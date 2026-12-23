@@ -4,6 +4,7 @@ import { z } from "zod";
 import { fail, ok } from "../../lib/http.js";
 import { requireAuth, requireRoles, type AuthVariables } from "../../middleware/auth.js";
 import * as frameworks from "./framework-service.js";
+import { registerRoutes } from "./register-routes.js";
 import {
   adoptionSchema,
   aiSystemCreateSchema,
@@ -125,3 +126,5 @@ governanceBuilderRoutes.delete("/frameworks/:id/adoption", canAdopt, async (c) =
     ? ok(c, { removed: true })
     : fail(c, 404, "not_found", "Framework is not adopted"),
 );
+
+governanceBuilderRoutes.route("/", registerRoutes);

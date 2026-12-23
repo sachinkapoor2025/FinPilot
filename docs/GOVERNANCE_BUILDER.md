@@ -31,9 +31,9 @@ Later milestones add `api/src/lib/ai/` (provider abstraction) and `api/src/lib/s
 |---|---|---|
 | M1 | Organisation profile, AI system inventory, tenant isolation | Done |
 | M2 | Versioned, sourced framework library | Done |
-| M3 | Deterministic risk assessments | Next |
-| M4 | Policies, controls, evidence upload | Planned |
-| M5 | Agent 1 assessment workflow | Planned |
+| M3 | Deterministic risk assessments | Done |
+| M4 | Policies, controls, evidence upload | Done |
+| M5 | Agent 1 assessment workflow | Next |
 | M6 | Human approval and policy lifecycle | Planned |
 | M7 | Builder dashboard | Planned |
 | M8 | Interfaces for Agent 2 (challenger not built) | Planned |
@@ -73,6 +73,16 @@ Recommendations are FinPilot advice and are labelled so in the UI.
 ISO's terms bar using its content to prompt AI tools without written permission, so ISO has `aiPromptingAllowed: false`. M5 must honour that flag, and licensed ISO excerpts must not be sent to an LLM.
 
 Regenerate with `python3 scripts/build-framework-catalog.py <saved AIRC core page>`.
+
+## Risk, policy, control and evidence rules
+
+- **Scoring:** inherent = likelihood × impact (1–25). Residual = inherent reduced by the declared control effectiveness (default weak 20%, partial 40%, strong 60%), rounded up. Levels: medium ≥ 5, high ≥ 10, critical ≥ 17. Configurable per organisation; computed on read, never by a model. A reduction with no linked implemented control is flagged.
+- **Controls:** `implemented` requires accepted evidence. If that evidence is rejected, unlinked or replaced by a new version, the control drops to `needs_improvement`.
+- **Policies:** one per type, from FinPilot templates. Every save creates an immutable version. Status stays `draft` until M6.
+- **Evidence:** 5 MB max, extension allow-list plus content signature, SHA-256, download as attachment. Stored in `api/.data/evidence` (override `EVIDENCE_DIR`). The interface is ready for S3; on Lambda uploads return 503 until it exists.
+- **Not yet:** virus scanning, and separation of duties (an uploader can accept their own evidence).
+
+API: `/risks`, `/risk-scoring`, `/controls`, `/controls/propose`, `/policies`, `/evidence`, `/evidence/:id/files[/:version]`.
 
 ## Run locally
 
